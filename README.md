@@ -1,0 +1,34 @@
+# TESS 星さがし（全自動）
+
+NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Actionsで毎日自動で調べ、惑星が星の前を横切ったような減光を探します。判定の計算は、Chrome拡張 TESS Planet Hunter v2.1 と同じプログラム（`engine/`）です。
+
+**ここにあるのは候補です。惑星と確かめられたものではありません。** 多くは食連星・近くの別の星の混入・雑音の可能性があります。
+
+## 使い始めるとき
+1. このリポジトリを公開（Public）にする
+2. Settings → Actions → General → Workflow permissions を「Read and write permissions」にする
+3. Settings → Pages → Branch を `main`・`/ (root)` にする（候補を見るページができる）
+4. Actions →「星さがし」→ Run workflow で1回目を動かす。あとは毎日、日本時間の午前3時17分ごろに自動で動く（遅れることがある）
+
+## 何をしているか
+1. 新しいセクターから順に、すべての星の減光と変光を探す。途中で終わっても、次の日に続きから進む
+2. 注意点のない信号だけを、Gaia・VSX・SIMBADに照会する
+3. 残ったものを「詳しく確認」（全セクター・差分画像・Kepler・近くの星）にかけ、別の星の減光などを除く
+4. 結果を `data/` に保存する。新しいセクターが公開されると、自動で対象になる
+
+## 保存されるもの
+| 場所 | 中身 |
+|---|---|
+| `data/index.json` | 候補の一覧（ページ用） |
+| `data/cand/sXXXX.json` | 詳しく確認で残ったものの、すべての数値 |
+| `data/all/sXXXX.csv` | はっきりした信号の一覧（要確認・既知・食連星・変光星など） |
+| `data/checked.json` | 詳しく確認した信号。別のセクターで出ても、やり直さない |
+| `data/state.json` | 進み具合と、実行の記録 |
+
+「変光星（VSX未照会）」は、まだ登録の有無を調べていないものです。VSXに負担をかけないよう、1回の実行で1500件まで、変化の大きいものから照会します。
+
+## 変えられること
+- 動かす時間：Run workflow の画面で分を指定（300まで）。毎日の分は `.github/workflows/hunt.yml` の `'120'`
+- 止める：Actions →「星さがし」→ 右上の「…」→ Disable workflow
+
+データ: MAST（STScI）/ TESS SPOC、NASA Exoplanet Archive、ExoFOP、Gaia（ESA）、AAVSO VSX、SIMBAD（CDS）

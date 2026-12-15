@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TESS 星さがし：候補の一覧</title>
+<style>
+:root{--bg:#0d1226;--card:#161d38;--line:#2b3560;--ink:#e8ecfa;--sub:#a3aed0;--gold:#ffcc4d;--red:#ff7d7d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,"Noto Sans JP",sans-serif}
+main{max-width:1080px;margin:auto;padding:20px 16px 60px}h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:0 0 8px}
+.sub{color:var(--sub);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}select,button{font:inherit;color:var(--ink);background:#0f1630;border:1px solid var(--line);border-radius:6px;padding:6px 12px;min-height:40px}
+button{cursor:pointer}button:hover{border-color:var(--gold)}:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{color:var(--sub);font-weight:600}th:first-child,td:first-child,td.l,th.l{text-align:left}td.l{white-space:normal;min-width:220px;font-size:13px;color:var(--sub)}
+td button{padding:3px 10px;min-height:32px}.cand{color:var(--gold);font-weight:700}canvas{width:100%;height:auto;display:block}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}figure{margin:0}figcaption{font-size:13px;color:var(--sub);margin-bottom:4px}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#9cc4ff}.links a{margin-right:16px}
+</style></head><body><main>
+<h1>TESS 星さがし：候補の一覧</h1>
+<p class="sub">NASAのTESS衛星の公開データを毎日自動で調べ、惑星が星の前を横切ったような減光を探しています。ここにあるのは候補で、惑星と確かめられたものではありません。</p>
+<section class="card"><h2>進み具合</h2><div id="prog" class="pre">読み込み中…</div></section>
+<section class="card"><div class="bar"><h2 style="margin:0">候補</h2>
+<label>表示 <select id="f"><option value="cand">★候補だけ</option><option value="">詳しく確認で残ったものすべて</option></select></label>
+<label>並び <select id="s"><option value="mes">信号の強い順</option><option value="at">新しい順</option><option value="rp">推定半径の小さい順</option></select></label>
+<button id="dl">拡張機能用に保存</button><span id="n" class="sub"></span></div>
+<p class="sub">「拡張機能用に保存」したファイルは、TESS Planet Hunterの「バックアップから戻す」で読み込めます。</p>
+<div class="scroll"><table><thead><tr><th>判定</th><th></th><th>TIC</th><th>セクター</th><th>等級</th><th>周期[日]</th><th>深さ[ppm]</th><th>推定半径[地球]</th><th>MES</th><th>回数</th><th class="l">注意点</th></tr></thead><tbody id="t"></tbody></table></div></section>
+<section class="card" id="d" hidden tabindex="-1"></section>
+</main><script>
+"use strict";
+const $=(i)=>document.getElementById(i),fmt=(x,d)=>x!=null&&isFinite(x)?(+x).toFixed(d):"—",sec=(s)=>"s"+String(s).padStart(4,"0");
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const getJ=async(u)=>{const r=await fetch(u,{cache:"no-cache"});if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
+let list=[];const cache=new Map(),load=(s)=>{if(!cache.has(s))cache.set(s,getJ(`data/cand/${sec(s)}.json`).catch((e)=>{cache.delete(s);throw e}));return cache.get(s)};
+function shown(){const f=$("f").value,k=$("s").value,v=(x)=>x[k]==null?(k==="rp"?Infinity:-Infinity):x[k];return list.filter((x)=>!f||x.cls===f).sort((a,b)=>k==="rp"?v(a)-v(b):v(b)-v(a))}
+function render(){const L=shown(),tb=$("t");tb.replaceChildren();$("n").textContent=`${L.length}件${L.length>500?"（上から500件を表示）":""}`;$("dl").disabled=!L.length;
+ for(const x of L.slice(0,500)){const tr=el("tr");tr.append(el("td",x.label,x.cls));const b=el("button","見る");b.setAttribute("aria-label",`TIC ${x.tic} を見る`);b.onclick=()=>detail(x);const c=el("td");c.append(b);tr.append(c);
+  for(const v of [x.tic,x.sector,fmt(x.tmag,1),fmt(x.period,3),fmt(x.depth*1e6,0),fmt(x.rp,1),fmt(x.mes,1),x.n])tr.append(el("td",v));tr.append(el("td",(x.sib?"既知の惑星とは別の信号。":"")+x.flags.join("、"),"l"));tb.append(tr)}
+ if(!L.length){const td=el("td","まだありません","l");td.colSpan=11;const tr=el("tr");tr.append(td);tb.append(tr)}}
+function canvas(w,h,cap,box){const f=el("figure"),c=el("canvas");c.width=w;c.height=h;f.append(el("figcaption",cap),c);box.append(f);const g=c.getContext("2d");g.fillStyle="#0a0f20";g.fillRect(0,0,w,h);g.font="20px system-ui,sans-serif";return g}
+function fold(box,cap,pts,xf){const P=pts.filter((p)=>p.v!=null&&isFinite(p.v));if(!P.length)return;const W=720,H=360,g=canvas(W,H,cap,box),y=P.map((p)=>(p.v-1)*1e6),lo=Math.min(...y),hi=Math.max(...y),pad=(hi-lo||1)*.1,x0=pts[0].x,x1=pts[pts.length-1].x;
+ const X=(x)=>100+(x-x0)/(x1-x0)*(W-120),Y=(v)=>16+(hi+pad-v)/(hi-lo+2*pad)*(H-60);g.strokeStyle="#2b3560";g.fillStyle="#a3aed0";
+ for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3;g.beginPath();g.moveTo(100,Y(v));g.lineTo(W-20,Y(v));g.stroke();g.textAlign="right";g.fillText(Math.round(v),92,Y(v)+7)}
+ g.textAlign="center";for(const q of [0,.5,1]){const x=x0+(x1-x0)*q;g.fillText(xf(x),Math.min(W-50,X(x)),H-12)}
+ g.strokeStyle="#ffcc4d";g.fillStyle="#ffcc4d";g.lineWidth=2;g.beginPath();P.forEach((p,i)=>i?g.lineTo(X(p.x),Y(y[i])):g.moveTo(X(p.x),Y(y[i])));g.stroke();P.forEach((p,i)=>{g.beginPath();g.arc(X(p.x),Y(y[i]),4,0,7);g.fill()})}
+function diff(box,d){const S=360,g=canvas(S,S,`差分画像（セクター${d.sector}）。赤＝減光した画素、黄の＋＝この星、白の×＝推定した減光源`,box),n=Math.max(d.nx,d.ny),u=S/n,m=Math.max(...d.diff.map(Math.abs))||1;
+ for(let y=0;y<d.ny;y++)for(let x=0;x<d.nx;x++){const v=d.diff[y*d.nx+x]/m,a=Math.round(Math.abs(v)*225);g.fillStyle=v>0?`rgb(${30+a},${30+a*.25|0},${40+a*.2|0})`:`rgb(30,${30+a*.4|0},${40+a*.8|0})`;g.fillRect(x*u,(d.ny-1-y)*u,u-1,u-1)}
+ const at=(x,y)=>[(x+.5)*u,(d.ny-y-.5)*u],L=(a,b,c,e)=>{g.beginPath();g.moveTo(a,b);g.lineTo(c,e);g.stroke()};g.lineWidth=4;let [a,b]=at(d.tx,d.ty);g.strokeStyle="#ffe14d";L(a-12,b,a+12,b);L(a,b-12,a,b+12);[a,b]=at(d.cx,d.cy);g.strokeStyle="#fff";L(a-8,b-8,a+8,b+8);L(a-8,b+8,a+8,b-8)}
+async function detail(x){const d=$("d");d.hidden=false;d.replaceChildren(el("p","読み込み中…"));d.scrollIntoView({behavior:"smooth"});d.focus({preventScroll:true});
+ try{const r=(await load(x.sector)).find((q)=>q.tic===x.tic);if(!r)throw new Error("データがありません");const b=r.best,v=r.vet,D=r.deep,c=D&&D.combined;d.replaceChildren(el("h2",`TIC ${r.tic}（セクター${r.sector}） ${r.cls.label}`));
+ const L=[`周期 ${fmt(c?c.period:b.period,5)} 日 / 継続時間 ${fmt(b.duration*24,1)} 時間 / 深さ ${fmt(v.depth*1e6,0)} ppm / 推定半径 ${fmt(r.rp,1)} 地球半径`,`星: TESS等級 ${fmt(r.tmag,1)}、温度 ${fmt(r.teff,0)} K、半径 ${fmt(r.rStar,2)} 太陽半径、RA ${fmt(r.ra,5)}° Dec ${fmt(r.dec,5)}°`,`強さ: MES ${fmt(v.mes,1)}、このセクターの減光 ${v.nTransits} 回`];
+ if(c)L.push(`全${D.sectors.length}セクター合計: S/N ${fmt(c.snr,1)}、奇数回と偶数回の差 ${fmt(c.oddEvenSig,1)}σ、位相0.5の減光 ${fmt(c.secSig,1)}σ`);
+ if(D&&D.diff)L.push(`減光源の位置: この星から ${fmt(D.diff.offsetArcsec,0)} 秒角（1画素は21秒角）、S/N ${fmt(D.diff.peakSnr,1)}`);
+ L.push("注意点: "+(v.flags.length?v.flags.join("、"):"なし"));if(r.notes&&r.notes.length)L.push("参考: "+r.notes.join("、"));if(r.deepError)L.push("詳しく確認に失敗: "+r.deepError);d.append(el("p",L.join("\n"),"pre"));
+ const P=el("div",null,"plots");d.append(P);fold(P,"減光のまわり（横: 中心からの時間、縦: 明るさの変化 ppm）",v.foldZoom||[],(q)=>(q*b.period*24).toFixed(1)+"h");fold(P,"1周期全体（横: 位相、縦: 明るさの変化 ppm）",v.foldFull||[],(q)=>q.toFixed(2));if(D&&D.diff)diff(P,D.diff);
+ const K=el("p",null,"links");for(const [u,t] of [[`https://exofop.ipac.caltech.edu/tess/target.php?id=${encodeURIComponent(r.tic)}`,"ExoFOP"],[`https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${+r.ra}%20${+r.dec}&Radius=30&Radius.unit=arcsec`,"SIMBAD"]]){const a=el("a",t);a.href=u;a.target="_blank";a.rel="noopener";K.append(a)}d.append(K)
+ }catch(e){d.replaceChildren(el("p","読み込めませんでした: "+e.message))}}
+$("dl").onclick=async()=>{const b=$("dl");b.disabled=true;try{const L=shown(),out=[];for(const s of new Set(L.map((x)=>x.sector))){const k=new Set(L.filter((x)=>x.sector===s).map((x)=>x.tic));out.push(...(await load(s)).filter((r)=>k.has(r.tic)))}
+ const a=el("a"),u=URL.createObjectURL(new Blob([JSON.stringify({app:"tess-hunter",at:Date.now(),results:out})],{type:"application/json"}));a.href=u;a.download="tess_hunter_cloud.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4)}catch(e){$("n").textContent="保存できませんでした: "+e.message}b.disabled=false};
+$("f").onchange=$("s").onchange=render;
+(async()=>{try{const [i,s]=await Promise.all([getJ("data/index.json"),getJ("data/state.json")]);list=i;const S=Object.entries(s.sectors),fin=S.filter(([,x])=>x.finished).length,go=S.filter(([,x])=>!x.finished),last=s.runs[s.runs.length-1],n=S.reduce((a,[,x])=>a+x.done,0);
+ $("prog").textContent=`調べた光度曲線 ${n.toLocaleString()} 本 / 終わったセクター ${fin}${go.length?` / 途中 ${go.map(([k,x])=>`セクター${k}（${x.done}/${x.total}）`).join("、")}`:""}`+(last?`\n前回 ${new Date(last.at).toLocaleString("ja-JP")}：${last.stars}星、★候補 ${last.cand}、別の星の混入 ${last.blend}、失敗 ${last.failed}（${last.minutes}分）`:"");render()}
+ catch(e){$("prog").textContent="まだ結果がありません（最初の実行が終わると表示されます）"}})();
+</script></body></html>

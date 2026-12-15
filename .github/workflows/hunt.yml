@@ -1,0 +1,42 @@
+name: 星さがし
+on:
+  schedule:
+    - cron: "17 18 * * *" # 毎日 日本時間 午前3時17分ごろ（GitHubの混み具合で遅れることがある）
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 動かす時間（分、300まで）
+        default: "120"
+permissions:
+  contents: write
+concurrency: # 同時に2つ動かさない
+  group: hunt
+  cancel-in-progress: false
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: 自己点検
+        run: node src/run.js --check
+      - name: 探索
+        env:
+          MINUTES: ${{ inputs.minutes || '120' }}
+        run: |
+          case "$MINUTES" in ''|*[!0-9]*) MINUTES=120;; esac
+          if [ "$MINUTES" -gt 300 ]; then MINUTES=300; fi
+          MINUTES="$MINUTES" node src/run.js
+      - name: 結果を保存
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "結果を更新"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1

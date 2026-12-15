@@ -1,0 +1,162 @@
+// TESSの2分間隔データを新しいセクターから順に全部調べ、候補を data/ に保存する。途中で止まっても、次の実行で続きから始める
+//   node src/run.js            … 環境変数 MINUTES（既定120）分だけ進める
+//   node src/run.js --check    … 既知の惑星 WASP-119 b を見つけられるかの自己点検だけ
+const fs = require("fs"), path = require("path"), os = require("os");
+const C = require("./core.js"), { Pool } = require("./pool.js"), NET = require("../engine/net.js");
+const DATA = process.env.DATA_DIR || path.join(__dirname, "..", "data");
+const num = (k, d) => (Number.isFinite(parseFloat(process.env[k])) ? parseFloat(process.env[k]) : d);
+const START = Date.now(), END = START + num("MINUTES", 120) * 60e3, CHUNK = num("CHUNK", 1500), MAX_STARS = num("MAX_STARS", Infinity);
+const VSX_MAX = num("VSX_MAX", 1500); // 変光星のVSX照会は、1回の実行でこの件数まで
+const CPUS = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
+const file = (...p) => path.join(DATA, ...p), sec4 = (s) => "s" + String(s).padStart(4, "0");
+const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { if (e.code === "ENOENT") return d; throw e; } };
+const writeJ = (f, x, sp) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify(x, (k, v) => (typeof v === "number" && !Number.isInteger(v) ? +v.toPrecision(k === "t0" || k === "period" || k === "epochMin" || k === "epochMax" || k === "ra" || k === "dec" || k === "srcRa" || k === "srcDec" ? 12 : 5) : v), sp)); fs.renameSync(f + ".tmp", f); };
+const log = (...a) => console.log(`[${((Date.now() - START) / 60e3).toFixed(1)}分]`, ...a);
+
+const state = readJ(file("state.json"), { sectors: {}, failed: [], runs: [] });
+const seen = readJ(file("checked.json"), {});   // 詳しく確認した信号: TIC -> [{P, label, sector}]。別のセクターで同じ信号が出ても、やり直さない
+let index = readJ(file("index.json"), []);      // 画面用の一覧
+const tally = { stars: 0, failed: 0, cand: 0, deep: 0, blend: 0, rev: 0, varnew: 0, bytes: 0 };
+let vsxLeft = VSX_MAX;
+
+async function getText(url) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(120000) });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.text();
+    } catch (e) { if (i >= 3) throw e; await C.sleep(10000 * (i + 1)); }
+  }
+}
+async function sectorList(s) {
+  const txt = await getText(`https://archive.stsci.edu/missions/tess/download_scripts/sector/tesscurl_sector_${s}_lc.sh`);
+  if (!txt) return null;
+  const m = new Map();
+  for (const x of txt.matchAll(/(https:\/\/\S+?-(\d{16})-\d{4}-[a-z]_lc\.fits)/g)) m.set(x[2], { url: x[1], tic: String(parseInt(x[2], 10)) });
+  return [...m.values()];
+}
+
+// ---- 1つの星 ----
+const CSV = ["判定", "TIC", "セクター", "RA", "Dec", "TESS等級", "周期_日", "T0_BTJD", "継続時間_時間", "深さ_ppm", "推定半径_地球", "MES", "SNR", "回数", "変光周期_日", "変光の全振幅_%", "推定の型", "カタログ", "注意点"];
+const csvLine = (r) => [r.cls.label, r.tic, r.sector, C.fmt(r.ra, 5), C.fmt(r.dec, 5), C.fmt(r.tmag, 2), C.fmt(r.best.period, 5), C.fmt(r.best.t0, 4), C.fmt(r.best.duration * 24, 2), C.fmt(r.vet.depth * 1e6, 0), C.fmt(r.rp, 2),
+  C.fmt(r.vet.mes, 1), C.fmt(r.vet.snr, 1), r.vet.nTransits, r.isVariable ? C.fmt(r.varPeriod, 6) : "", r.variab ? C.fmt(r.variab.ptp * 100, 2) : "", r.isVariable ? r.varType : "",
+  [r.cat && r.cat.known ? r.cat.text : "", r.vsx && r.vsx.found ? "VSX: " + r.vsx.text : ""].filter(Boolean).join(" / "), [...r.vet.flags, ...(r.isVariable ? r.varWarn : [])].join(" / ")]
+  .map((x) => `"${String(x).replace(/"/g, '""')}"`).join(",");
+
+async function judge(item, sector, msg, deepPool) {
+  const r = { tic: item.tic, sector, url: item.url, ...msg.summary, at: Date.now() };
+  const ok = r.signals.filter(C.okSignal);
+  if (!ok.length && !(r.variab && r.variab.isVar)) return null;
+  r.signals = ok.length ? r.signals.filter((x) => x.idx === 0 || C.okSignal(x)) : r.signals.slice(0, 1);
+  C.useSignal(r, ok.length ? ok[0].idx : 0);
+  await C.enrich(r, false);
+  if (r.cls.cls === "known" && ok.length > 1 && !r.cat.items.some((it) => /^F[PA]$/.test(it.disp || "") && C.samePer(r.best.period, it.P))) {
+    const x = ok.find((q) => q.idx !== r.sigIdx && !C.isKnownSig(r, q.best.period));
+    if (x) { r.siblingOf = r.best.period; C.useSignal(r, x.idx); await C.enrich(r, false); }
+  }
+  if (r.signals.length < 2) delete r.signals;
+  if (r.cls.cls !== "cand") return r;
+  // 注意点のない信号だけ、Gaia・VSX・SIMBADに照会し、残ったものを全セクターと差分画像で確認する
+  const old = (seen[r.tic] || []).find((x) => C.samePer(x.P, r.best.period));
+  if (old) { r.again = true; r.cls = { label: `${old.label}（セクター${old.sector}で確認済み）`, cls: "again" }; return r; }
+  await C.enrich(r);
+  if (r.cls.cls !== "cand") return r;
+  tally.deep++;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const m = await deepPool.run({ tic: r.tic, period: r.best.period, t0: r.best.t0, duration: r.best.duration, sector });
+      r.deep = m.result; delete r.deepError; tally.bytes += m.result.bytes || 0;
+      if (!r.deep.incomplete) break;
+    } catch (e) { r.deepError = e.message; }
+    if (Date.now() > END + 10 * 60e3) break;
+  }
+  await C.enrich(r);
+  if (r.deepError && !r.deep) r.cls = { label: "★候補?", cls: "cand" };
+  if (r.deep && !r.deep.incomplete) (seen[r.tic] = seen[r.tic] || []).push({ P: +r.best.period.toFixed(5), label: r.cls.label, sector });
+  if (r.cls.cls === "blend") tally.blend++;
+  r.full = r.cls.cls === "cand" || r.cls.cls === "rev"; // 詳しく確認まで進んで残ったものは、すべての数値を残す
+  return r;
+}
+
+// ---- まとまった数の星 ----
+async function runChunk(sector, items, lcPool, deepPool) {
+  const rows = [], failed = [];
+  await Promise.all(items.map(async (item) => {
+    let msg;
+    for (let i = 0; i < 3 && !msg; i++) {
+      try { msg = await lcPool.run({ url: item.url }); }
+      catch (e) { if (/HTTP 40[34]|有効なデータ点が少なすぎ|見つかりません/.test(e.message)) return; if (i === 2) { failed.push(item); return; } await C.sleep(5000 * (i + 1) ** 2); }
+    }
+    tally.stars++; tally.bytes += msg.bytes || 0;
+    try { const r = await judge(item, sector, msg, deepPool); if (r) rows.push(r); }
+    catch (e) { console.warn("判定に失敗", item.tic, e.message); failed.push(item); }
+  }));
+  // 未登録らしい変光星は、変化の大きいものから順に、間をあけてVSXに照会する
+  const vars = rows.filter((r) => r.cls.cls === "varnew" && r.variab.ptp >= 0.01).sort((a, b) => b.variab.ptp - a.variab.ptp);
+  for (const r of vars) {
+    if (vsxLeft <= 0 || Date.now() > END) break;
+    vsxLeft--; r.vsx = await C.vsxCheck(r.ra, r.dec, r.varPeriod); r.cls = C.classify(r); await C.sleep(300);
+  }
+  for (const r of rows) if (r.cls.cls === "varnew" && !r.vsx) r.cls = { label: "変光星（VSX未照会）", cls: "varq" };
+  return { rows, failed };
+}
+function save(sector, rows) {
+  const f = file("all", sec4(sector) + ".csv");
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  if (!fs.existsSync(f)) fs.writeFileSync(f, "﻿" + CSV.join(",") + "\r\n");
+  const keep = rows.filter((r) => r.cls.cls && r.cls.cls !== "blend" || r.full);
+  if (keep.length) fs.appendFileSync(f, keep.map(csvLine).join("\r\n") + "\r\n");
+  const full = rows.filter((r) => r.full);
+  if (full.length) {
+    const cf = file("cand", sec4(sector) + ".json"), keys = new Set(full.map((r) => r.tic));
+    writeJ(cf, [...readJ(cf, []).filter((r) => !keys.has(r.tic)), ...full]);
+    index = [...index.filter((x) => !(x.sector === sector && keys.has(x.tic))), ...full.map((r) => ({ tic: r.tic, sector, cls: r.cls.cls, label: r.cls.label, tmag: r.tmag, period: r.best.period, depth: r.vet.depth,
+      rp: r.rp, mes: r.vet.mes, n: r.vet.nTransits, nSec: r.deep ? r.deep.sectors.length : 0, snrAll: r.deep && r.deep.combined ? r.deep.combined.snr : null, sib: !!r.siblingOf, flags: r.vet.flags, at: r.at }))];
+  }
+  for (const r of rows) { if (r.cls.cls === "cand") tally.cand++; if (r.cls.cls === "rev") tally.rev++; if (r.cls.cls === "varnew") tally.varnew++; }
+  writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); writeJ(file("state.json"), state, 1);
+}
+
+async function main() {
+  const lcPool = new Pool("worker.js", Math.max(1, CPUS), 5, 400e3), deepPool = new Pool("deepworker.js", 4, 1, 20 * 60e3);
+  try {
+    await Promise.all([C.loadPlanets(), C.loadCtoi()]);
+    if (!C.catalogReady()) throw new Error("TOI・CTOIの一覧を取得できません。既知の惑星を候補と間違えるので、今回は中止します");
+    const max = num("SECTOR_MAX", 111 + Math.floor((Date.now() - Date.UTC(2026, 10, 26)) / (27 * 864e5)));
+    // 前回、通信の失敗で調べられなかった星をやり直す
+    const again = state.failed.splice(0); const bySec = {}; for (const x of again) (bySec[x.sector] = bySec[x.sector] || []).push(x);
+    for (const s of Object.keys(bySec)) { const { rows } = await runChunk(+s, bySec[s], lcPool, deepPool); save(+s, rows); }
+    for (let s = max; s >= 1 && Date.now() < END && tally.stars < MAX_STARS; s--) {
+      const st = state.sectors[s] || (state.sectors[s] = { done: 0, total: 0 });
+      if (st.finished) continue;
+      const list = await sectorList(s);
+      if (!list || !list.length) { delete state.sectors[s]; continue; } // まだ公開されていない
+      st.total = list.length; log(`セクター${s}: ${st.done}/${st.total} から`);
+      while (st.done < list.length && Date.now() < END && tally.stars < MAX_STARS) {
+        const t = Date.now(), items = list.slice(st.done, st.done + CHUNK), { rows, failed } = await runChunk(s, items, lcPool, deepPool);
+        // 半分以上が失敗したら、相手のサーバーか回線の障害。進めずに終わり、次の実行でこの続きから始める
+        if (failed.length > items.length / 2) throw new Error(`失敗が多いので中止（${failed.length}/${items.length}）`);
+        st.done += items.length; if (st.done >= list.length) { st.finished = true; st.at = new Date().toISOString(); }
+        tally.failed += failed.length; state.failed.push(...failed.map((x) => ({ ...x, sector: s })));
+        save(s, rows);
+        log(`セクター${s}: ${st.done}/${st.total}（${(items.length / (Date.now() - t) * 1000).toFixed(1)}星/秒、★候補 計${tally.cand}、混入 計${tally.blend}、失敗 計${tally.failed}）`);
+      }
+    }
+  } finally {
+    await Promise.all([lcPool.close(), deepPool.close()]);
+    state.runs = [...state.runs, { at: new Date(START).toISOString(), minutes: +((Date.now() - START) / 60e3).toFixed(1), ...tally }].slice(-60);
+    writeJ(file("state.json"), state, 1);
+    const txt = `調べた星 ${tally.stars}、★候補 ${tally.cand}、要確認 ${tally.rev}、詳しく確認 ${tally.deep}（別の星の混入 ${tally.blend}）、未登録の変光星 ${tally.varnew}、失敗 ${tally.failed}、通信量 ${(tally.bytes / 1e9).toFixed(1)} GB`;
+    log(txt); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + "\n");
+  }
+}
+async function check() {
+  const p = new Pool("worker.js", 1, 1, 400e3);
+  try {
+    const url = "tess2018206045859-s0001-0000000388104525-0120-s_lc.fits", m = await p.run({ url }), P = m.summary.best.period;
+    if (Math.abs(P - 2.4998) > 0.01 || !C.JUDGE.isStrong(m.summary.best, m.summary.vet)) throw new Error(`自己点検に失敗: 周期 ${P}`);
+    console.log(`自己点検OK: WASP-119 b を周期 ${P.toFixed(4)} 日で検出（MES ${m.summary.vet.mes.toFixed(0)}）`);
+  } finally { await p.close(); }
+}
+(process.argv.includes("--check") ? check() : main()).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });
