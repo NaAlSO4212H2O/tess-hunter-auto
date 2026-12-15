@@ -1,0 +1,25 @@
+{
+ "sectors": {
+  "109": {
+   "done": 11062,
+   "total": 11062,
+   "finished": true,
+   "at": "2026-12-15T09:06:34.585Z"
+  }
+ },
+ "failed": [],
+ "runs": [
+  {
+   "at": "2026-12-15T08:56:29.304Z",
+   "minutes": 10.1,
+   "stars": 11062,
+   "failed": 0,
+   "cand": 1,
+   "deep": 7,
+   "blend": 3,
+   "rev": 307,
+   "varnew": 408,
+   "bytes": 21746767776
+  }
+ ]
+}
