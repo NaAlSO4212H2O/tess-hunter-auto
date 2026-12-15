@@ -39,6 +39,9 @@ function render(){const L=shown(),box=$("l");box.replaceChildren();$("n").textCo
  for(const c of L.slice(0,60)){const a=el("article"),i=c.info,q=c.pts[c.pts.length-1];a.append(el("h3",`${c.cam.toUpperCase()}　${ut(c.pts[0].time)} 〜 ${ut(q.time).slice(11)} UT　${c.pts.length}枚`));
   a.append(el("p",`毎時 ${fmt(i.speed)} 画素・${i.towardSun?"太陽に近づく":"太陽から離れる"}${i.accel?"（加速）":""} / 平均S/N ${fmt(i.meanSnr)} / 自動判定: ${i.vet?i.vet.label+(i.vet.reasons.length?"（"+i.vet.reasons.join("、")+"）":""):"—"}\n注意点: ${i.flags.length?i.flags.join("、"):"なし"}`,"pre"));
   if(c.imgN){const g=el("img");g.loading="lazy";g.alt=`${ut(c.pts[0].time)} UT からの候補の切り抜き`;g.src=`data/comet/img/${encodeURIComponent(c.id)}.webp?n=${c.imgN}`;a.append(g)}
+  if(!i.flags.length){const A=el("div");A.append(el("p","AIの精査: 待っています（毎朝まとめて調べます）","sub"));a.append(A);getJ(`data/comet/ai/${encodeURIComponent(c.id)}.json`).then((q)=>{if(!q)return;
+   const U=el("p",null,"links");for(const u of q.sources||[])if(/^https:\/\//.test(u)){const k=el("a",new URL(u).hostname);k.href=u;k.target="_blank";k.rel="noopener";U.append(k)}
+   A.replaceChildren(el("p",`AIの精査: ${q.verdict}（確信度 ${q.confidence}）\n${q.reason||""}${q.next?"\n次にやること: "+q.next:""}`,"pre"),U)}).catch(()=>{})}
   const r=el("div",null,"row");r.append(copyBtn("報告用の位置をコピー",pos(c)));if(c.ai)r.append(copyBtn("AI精査用の文章をコピー",c.ai));a.append(r);
   const d=el("details");d.append(el("summary","位置の一覧"),el("pre",pos(c)));a.append(d);box.append(a)}
  if(!L.length)box.append(el("p","まだありません"))}
