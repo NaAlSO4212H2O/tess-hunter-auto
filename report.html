@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星さがし：毎朝の報告</title>
+<style>
+:root{--bg:#0d1226;--card:#161d38;--line:#2b3560;--ink:#e8ecfa;--sub:#a3aed0;--gold:#ffcc4d;--red:#ff7d7d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,"Noto Sans JP",sans-serif}
+main{max-width:1080px;margin:auto;padding:20px 16px 60px}h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:0 0 8px}
+.sub{color:var(--sub);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}select,button{font:inherit;color:var(--ink);background:#0f1630;border:1px solid var(--line);border-radius:6px;padding:6px 12px;min-height:40px}
+button{cursor:pointer}button:hover{border-color:var(--gold)}:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{color:var(--sub);font-weight:600}th:first-child,td:first-child,td.l,th.l{text-align:left}td.l{white-space:normal;min-width:220px;font-size:13px;color:var(--sub)}
+td button{padding:3px 10px;min-height:32px}.cand{color:var(--gold);font-weight:700}canvas{width:100%;height:auto;display:block}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}figure{margin:0}figcaption{font-size:13px;color:var(--sub);margin-bottom:4px}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#9cc4ff}.links a{margin-right:16px}
+nav a{margin-right:16px}img{max-width:100%;height:auto;display:block;border-radius:6px}article{border-top:1px solid var(--line);padding:16px 0}article:first-child{border-top:0}h3{margin:0 0 6px;font-size:16px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}pre{overflow-x:auto;background:#0a0f20;padding:10px;border-radius:6px;font-size:13px}
+</style></head><body><main>
+<nav aria-label="ページ" class="links"><a href="index.html">惑星さがし（TESS）</a><a href="comet.html">彗星さがし（SOHO）</a><a href="report.html" aria-current="page">毎朝の報告</a></nav>
+<h1>毎朝の報告</h1>
+<p class="sub">自動で見つけた候補を、AI（Claude）が毎朝調べた結果です。専門家が確かめたものではなく、惑星や彗星と決まったものでもありません。</p>
+<section class="card" id="l"><p>読み込み中…</p></section>
+</main><script>
+"use strict";
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+(async()=>{const box=document.getElementById("l");try{const r=await fetch("data/reports.json",{cache:"no-cache"});if(r.status===404){box.replaceChildren(el("p","まだ報告がありません"));return}if(!r.ok)throw new Error("HTTP "+r.status);
+ const L=await r.json();box.replaceChildren();for(const x of L){const a=el("article");a.append(el("h2",x.title),el("p",new Date(x.at).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",dateStyle:"full",timeStyle:"short"}),"sub"),el("p",x.text,"pre"));box.append(a)}
+ if(!L.length)box.append(el("p","まだ報告がありません"))}catch(e){box.replaceChildren(el("p","読み込めませんでした: "+e.message))}})();
+</script></body></html>
