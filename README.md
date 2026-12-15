@@ -1,4 +1,21 @@
-# TESS 星さがし（全自動）
+# 星さがし（全自動）
+
+2つの探索をGitHub Actionsで自動で動かします。結果は公開ページで見られます。
+
+- **惑星さがし（TESS）**：毎日1回（`index.html`）
+- **彗星さがし（SOHO）**：30分おき（`comet.html`）
+
+## 彗星さがし（SOHO）
+SOHO衛星のLASCO画像から動く点を探します。計算は、Chrome拡張 SOHO Comet Hunter v1.7 と同じプログラムです（`src/comet/`）。
+
+- 使うカメラは `comet.config.json` で選ぶ（`true` でオン。はじめは C3 だけオン）
+- 注意点のない新しい候補が見つかると、Issue を作って知らせる（GitHubの通知設定に応じて、メールやアプリに届く）
+- **報告は自動ではしない。** 元画像と Sungrazer の「最近の報告」を確かめ、自分で報告する
+- SOHOの決まり（接続は15分に1回まで、一覧にある画像だけ取る）を守っている。拡張機能の見張りモードは、同時に使わなければ接続の重複を避けられる
+- 画像の公開が遅れることや、GitHubの混雑で実行が遅れることがある。急ぎの発見競争には、拡張機能の見張りモードのほうが向く
+- 保存先：`data/comet/cands.json`（候補）、`data/comet/img/`（注意点のない候補の画像）
+
+## 惑星さがし（TESS）
 
 NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Actionsで毎日自動で調べ、惑星が星の前を横切ったような減光を探します。判定の計算は、Chrome拡張 TESS Planet Hunter v2.1 と同じプログラム（`engine/`）です。
 
@@ -8,7 +25,7 @@ NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Acti
 1. このリポジトリを公開（Public）にする
 2. Settings → Actions → General → Workflow permissions を「Read and write permissions」にする
 3. Settings → Pages → Branch を `main`・`/ (root)` にする（候補を見るページができる）
-4. Actions →「星さがし」→ Run workflow で1回目を動かす。あとは毎日、日本時間の午前3時17分ごろに自動で動く（遅れることがある）
+4. Actions →「星さがし」→ Run workflow で1回目を動かす。あとは日本時間の午前3時17分ごろに毎日自動で動く（遅れることがある）。「彗星さがし」は30分おきに動く
 
 ## 何をしているか
 1. 新しいセクターから順に、すべての星の減光と変光を探す。途中で終わっても、次の日に続きから進む
@@ -25,10 +42,10 @@ NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Acti
 | `data/checked.json` | 詳しく確認した信号。別のセクターで出ても、やり直さない |
 | `data/state.json` | 進み具合と、実行の記録 |
 
-「変光星（VSX未照会）」は、まだ登録の有無を調べていないものです。VSXに負担をかけないよう、1回の実行で1500件まで、変化の大きいものから照会します。
+「変光星（VSX未照会）」は、まだ登録の有無を調べていないものです。VSXに負担をかけないよう、1回の実行で600件まで、変化の大きいものから照会します。
 
 ## 変えられること
 - 動かす時間：Run workflow の画面で分を指定（300まで）。毎日の分は `.github/workflows/hunt.yml` の `'120'`
-- 止める：Actions →「星さがし」→ 右上の「…」→ Disable workflow
+- 止める：Actions →「星さがし」または「彗星さがし」→ 右上の「…」→ Disable workflow
 
-データ: MAST（STScI）/ TESS SPOC、NASA Exoplanet Archive、ExoFOP、Gaia（ESA）、AAVSO VSX、SIMBAD（CDS）
+データ: SOHO/LASCO（ESA・NASA）、MAST（STScI）/ TESS SPOC、NASA Exoplanet Archive、ExoFOP、Gaia（ESA）、AAVSO VSX、SIMBAD（CDS）

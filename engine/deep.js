@@ -272,6 +272,14 @@
       const b = sus[0];
       fl.push(`1画素（21秒角）以内に、減光を説明できる星が${sus.length}個（例: TIC ${b.id}、${b.sep.toFixed(0)}″、Tmag ${b.tmag.toFixed(1)}、必要な食の深さ ${(b.need * 100).toFixed(1)}%）：差分画像では見分けられない近さ`);
     }
+    // 惑星なら、深さはどのセクターでもほぼ同じ。いちばんはっきりしたセクターの半分より明らかに浅い（3σ）セクターが多ければ、雑音か一時的な変化
+    if (d.sectors && d.sectors.length >= 3) {
+      const ss = d.sectors.filter((s) => s.snr > 0 && s.depth > 0), top = ss.slice().sort((a, b) => b.snr - a.snr)[0];
+      if (top) {
+        const lim = 0.5 * top.depth * (1 - 3 / top.snr), low = ss.filter((s) => s !== top && s.depth * (1 + 3 / s.snr) < lim).length;
+        if (low >= 2 && low >= (d.sectors.length - 1) / 2) fl.push(`セクターごとに深さが大きく違う（${low}/${d.sectors.length - 1}セクターで、セクター${top.sector}の半分より明らかに浅い）：雑音か一時的な変化の可能性`);
+      }
+    }
     if (d.sectors && d.sectors.length >= 3) {
       const weak = d.sectors.filter((s) => s.snr < 3).length;
       if (weak / d.sectors.length > 0.5) fl.push(`他のセクターの半数以上で同じ減光が見えない（${weak}/${d.sectors.length}）`);

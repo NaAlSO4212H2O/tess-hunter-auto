@@ -90,7 +90,18 @@ function deepFind(o, out = []) {
 const pick = (o, re) => { for (const k of Object.keys(o)) if (re.test(k)) return o[k]; };
 const samePer = (a, b) => isFinite(a) && isFinite(b) && [0.5, 1, 2, 3, 1 / 3].some((k) => Math.abs(a / b - k) < 0.01 * k);
 
-async function vsxCheck(ra, dec, period) {
+// VSXは短い間隔で続けて聞くと断られるので、1件ずつ順番に、間をあけて照会する。失敗したら待って2回までやり直す
+let vsxChain = Promise.resolve();
+function vsxCheck(ra, dec, period) {
+  const job = vsxChain.then(async () => {
+    let r;
+    for (let i = 0; i < 3; i++) { r = await vsxOnce(ra, dec, period); await sleep(r.error ? 8000 * (i + 1) : 1200); if (!r.error || r.text === "位置不明") break; }
+    return r;
+  });
+  vsxChain = job.catch(() => {});
+  return job;
+}
+async function vsxOnce(ra, dec, period) {
   const out = { found: false, text: "なし", items: [] };
   if (!isFinite(ra) || !isFinite(dec)) { out.text = "位置不明"; out.error = true; return out; }
   const url = `${VSX_API}&ra=${ra.toFixed(5)}&dec=${dec.toFixed(5)}&radius=${(RADIUS_AS / 3600).toFixed(5)}`;
@@ -102,7 +113,7 @@ async function vsxCheck(ra, dec, period) {
     if (!j || !("VSXObjects" in j)) throw new Error("形式が違う");
   } catch (e) {
     if (runCtl && runCtl.signal.aborted) throw e;
-    out.text = "VSX照会失敗"; out.error = true; return out; // 失敗を「なし」と扱わない
+    out.text = `VSX照会失敗（${e.message || e}）`; out.error = true; return out; // 失敗を「なし」と扱わない
   }
   out.items = deepFind(j.VSXObjects).map((o) => {
     const x = { oid: pick(o, /^oid$/i), name: pick(o, /^name$/i), type: pick(o, /variabilitytype|^type$/i),
@@ -122,7 +133,8 @@ async function vsxCheck(ra, dec, period) {
 // SIMBAD（天体データベース）で、変光星として分類されているか
 // TAP の決まりどおり LANG=ADQL（大文字）。v1.3 は小文字で、照会がすべて失敗していた可能性がある
 // v2.0: 本家（CDS）が止まっているときは、ハーバードの写しに聞く。一度つながったほうを続けて使う
-const SIMBAD_HOSTS = ["https://simbad.cds.unistra.fr/simbad", "https://simbad.harvard.edu/simbad"];
+const SIMBAD_HOSTS = ["https://simbad.harvard.edu/simbad", "https://simbad.cds.unistra.fr/simbad"];
+const simbadErr = {}; // サーバーごとの最後の失敗（実行の記録に出す）
 let simbadHost = 0;
 async function simbadFetch(q) {
   let last;
@@ -132,7 +144,7 @@ async function simbadFetch(q) {
       const res = await fetchT(`${SIMBAD_HOSTS[h]}/sim-tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=json&QUERY=${encodeURIComponent(q)}`);
       if (res.ok) { simbadHost = h; return res; }
       last = res;
-    } catch (e) { if (runCtl && runCtl.signal.aborted) throw e; if (i === SIMBAD_HOSTS.length - 1 && !last) throw e; }
+    } catch (e) { simbadErr[SIMBAD_HOSTS[h]] = String(e.cause && e.cause.code || e.message); if (i === SIMBAD_HOSTS.length - 1 && !last) throw e; }
   }
   return last;
 }
@@ -181,7 +193,6 @@ async function simbadCheck(ra, dec) {
   } catch (e) {
     if (runCtl && runCtl.signal.aborted) throw e;
     out.text = `SIMBAD照会失敗（${e.message || e}）`; out.error = true;
-    console.warn("SIMBAD", e);
   }
   return out;
 }
@@ -328,4 +339,4 @@ const otherSignals = (r) => (r.signals || []).filter((x) => x.idx !== r.sigIdx &
   `周期 ${fmt(x.best.period, 4)} 日・深さ ${fmt(x.vet.depth * 1e6, 0)} ppm・MES ${fmt(x.vet.mes, 1)}・${x.vet.nTransits}回${isKnownSig(r, x.best.period) ? "（登録済み）" : "（登録なし）"}`);
 
 
-module.exports = { BLS, JUDGE, DEEP, fmt, sleep, samePer, loadPlanets, loadCtoi, vsxCheck, isStrong, isWave, isBlend, classify, enrich, useSignal, okSignal, isKnownSig, otherSignals, catalogReady: () => !!planetMap && !!ctoiMap };
+module.exports = { simbadErr, BLS, JUDGE, DEEP, fmt, sleep, samePer, loadPlanets, loadCtoi, vsxCheck, isStrong, isWave, isBlend, classify, enrich, useSignal, okSignal, isKnownSig, otherSignals, catalogReady: () => !!planetMap && !!ctoiMap };

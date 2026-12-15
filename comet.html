@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOHO 彗星さがし：候補の一覧</title>
+<style>
+:root{--bg:#0d1226;--card:#161d38;--line:#2b3560;--ink:#e8ecfa;--sub:#a3aed0;--gold:#ffcc4d;--red:#ff7d7d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,"Noto Sans JP",sans-serif}
+main{max-width:1080px;margin:auto;padding:20px 16px 60px}h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:0 0 8px}
+.sub{color:var(--sub);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}select,button{font:inherit;color:var(--ink);background:#0f1630;border:1px solid var(--line);border-radius:6px;padding:6px 12px;min-height:40px}
+button{cursor:pointer}button:hover{border-color:var(--gold)}:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{color:var(--sub);font-weight:600}th:first-child,td:first-child,td.l,th.l{text-align:left}td.l{white-space:normal;min-width:220px;font-size:13px;color:var(--sub)}
+td button{padding:3px 10px;min-height:32px}.cand{color:var(--gold);font-weight:700}canvas{width:100%;height:auto;display:block}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}figure{margin:0}figcaption{font-size:13px;color:var(--sub);margin-bottom:4px}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#9cc4ff}.links a{margin-right:16px}
+nav a{margin-right:16px}img{max-width:100%;height:auto;display:block;border-radius:6px}article{border-top:1px solid var(--line);padding:16px 0}article:first-child{border-top:0}h3{margin:0 0 6px;font-size:16px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}pre{overflow-x:auto;background:#0a0f20;padding:10px;border-radius:6px;font-size:13px}
+</style></head><body><main>
+<nav aria-label="ページ" class="links"><a href="index.html">惑星さがし（TESS）</a><a href="comet.html" aria-current="page">彗星さがし（SOHO）</a></nav>
+<h1>SOHO 彗星さがし：候補の一覧</h1>
+<p class="sub">SOHO衛星（ESA・NASA）のLASCO画像から、動く点を自動で探しています。ここにあるのは候補で、彗星と確かめられたものではありません。多くは恒星・宇宙線・画像のむらです。</p>
+<section class="card"><h2>進み具合</h2><div id="prog" class="pre">読み込み中…</div></section>
+<section class="card"><div class="bar"><h2 style="margin:0">候補</h2>
+<label>表示 <select id="f"><option value="good">注意点なしだけ</option><option value="">すべて（注意点ありは14日分）</option></select></label>
+<label>並び <select id="s"><option value="new">新しい順</option><option value="score">彗星らしい順</option></select></label>
+<button id="dl">拡張機能用に保存</button><span id="n" class="sub" role="status"></span></div>
+<p class="sub">画像は、上の段が元画像、下の段が差分（動くものだけ）、右端が全体図です。黄色の丸が見つけた位置です。報告する前に<a href="https://sungrazer.nrl.navy.mil/reports" target="_blank" rel="noopener">最近の報告</a>と<a href="https://sungrazer.nrl.navy.mil/transits" target="_blank" rel="noopener">惑星の通過一覧</a>を確かめてください。</p>
+<div id="l"></div></section>
+</main><script>
+"use strict";
+const $=(i)=>document.getElementById(i),fmt=(x,d=1)=>x!=null&&isFinite(x)?(+x).toFixed(d):"—",p2=(n)=>String(n).padStart(2,"0");
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const ut=(t)=>{const d=new Date(t);return `${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`};
+const getJ=async(u)=>{const r=await fetch(u,{cache:"no-cache"});if(r.status===404)return null;if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
+let cands=[];
+const pos=(c)=>[`カメラ: LASCO ${c.cam.toUpperCase()}　画像: 1024x1024　原点(0,0): 左上　時刻: UT`,...c.pts.map((p)=>`${ut(p.time).replace(/-/g,"").replace(":","")}: ${Math.round(p.x)}, ${Math.round(p.y)}`)].join("\n");
+const shown=()=>cands.filter((c)=>!$("f").value||!c.info.flags.length).sort((a,b)=>$("s").value==="new"?b.pts[b.pts.length-1].time-a.pts[a.pts.length-1].time:b.info.score-a.info.score);
+function copyBtn(label,text){const b=el("button",label);b.onclick=async()=>{try{await navigator.clipboard.writeText(text);b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}setTimeout(()=>b.textContent=label,2500)};return b}
+function render(){const L=shown(),box=$("l");box.replaceChildren();$("n").textContent=`${L.length}件${L.length>60?"（上から60件を表示）":""}`;$("dl").disabled=!L.length;
+ for(const c of L.slice(0,60)){const a=el("article"),i=c.info,q=c.pts[c.pts.length-1];a.append(el("h3",`${c.cam.toUpperCase()}　${ut(c.pts[0].time)} 〜 ${ut(q.time).slice(11)} UT　${c.pts.length}枚`));
+  a.append(el("p",`毎時 ${fmt(i.speed)} 画素・${i.towardSun?"太陽に近づく":"太陽から離れる"}${i.accel?"（加速）":""} / 平均S/N ${fmt(i.meanSnr)} / 自動判定: ${i.vet?i.vet.label+(i.vet.reasons.length?"（"+i.vet.reasons.join("、")+"）":""):"—"}\n注意点: ${i.flags.length?i.flags.join("、"):"なし"}`,"pre"));
+  if(c.imgN){const g=el("img");g.loading="lazy";g.alt=`${ut(c.pts[0].time)} UT からの候補の切り抜き`;g.src=`data/comet/img/${encodeURIComponent(c.id)}.webp?n=${c.imgN}`;a.append(g)}
+  const r=el("div",null,"row");r.append(copyBtn("報告用の位置をコピー",pos(c)));if(c.ai)r.append(copyBtn("AI精査用の文章をコピー",c.ai));a.append(r);
+  const d=el("details");d.append(el("summary","位置の一覧"),el("pre",pos(c)));a.append(d);box.append(a)}
+ if(!L.length)box.append(el("p","まだありません"))}
+$("f").onchange=$("s").onchange=render;
+$("dl").onclick=()=>{const a=el("a"),u=URL.createObjectURL(new Blob([JSON.stringify({app:"soho-comet-hunter",at:Date.now(),cands:shown()})],{type:"application/json"}));a.href=u;a.download="soho_comet_cloud.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4)};
+(async()=>{try{const [c,s]=await Promise.all([getJ("data/comet/cands.json"),getJ("data/comet/status.json")]);cands=c||[];$("prog").textContent=s?`最後の記録 ${new Date(s.lastOk).toLocaleString("ja-JP")}：${s.cams.map((x)=>x.toUpperCase()).join("・")} の画像 ${s.images} 枚を解析\n注意点のない候補 ${cands.filter((x)=>!x.info.flags.length).length} 件 / 全部で ${cands.length} 件`:"まだ結果がありません（最初の実行が終わると表示されます）";render()}
+ catch(e){$("prog").textContent="読み込めませんでした: "+e.message}})();
+</script></body></html>

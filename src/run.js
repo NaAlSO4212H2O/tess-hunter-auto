@@ -6,7 +6,8 @@ const C = require("./core.js"), { Pool } = require("./pool.js"), NET = require("
 const DATA = process.env.DATA_DIR || path.join(__dirname, "..", "data");
 const num = (k, d) => (Number.isFinite(parseFloat(process.env[k])) ? parseFloat(process.env[k]) : d);
 const START = Date.now(), END = START + num("MINUTES", 120) * 60e3, CHUNK = num("CHUNK", 1500), MAX_STARS = num("MAX_STARS", Infinity);
-const VSX_MAX = num("VSX_MAX", 1500); // 変光星のVSX照会は、1回の実行でこの件数まで
+const VSX_MAX = num("VSX_MAX", 600); // 変光星のVSX照会は、1回の実行でこの件数まで（1件に約1.5秒）
+const VSX_PER_CHUNK = 25;
 const CPUS = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
 const file = (...p) => path.join(DATA, ...p), sec4 = (s) => "s" + String(s).padStart(4, "0");
 const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { if (e.code === "ENOENT") return d; throw e; } };
@@ -94,9 +95,12 @@ async function runChunk(sector, items, lcPool, deepPool) {
   }));
   // 未登録らしい変光星は、変化の大きいものから順に、間をあけてVSXに照会する
   const vars = rows.filter((r) => r.cls.cls === "varnew" && r.variab.ptp >= 0.01).sort((a, b) => b.variab.ptp - a.variab.ptp);
+  let per = VSX_PER_CHUNK; // 変光星の照会で探索が止まらないよう、まとまりごとの件数も抑える
   for (const r of vars) {
-    if (vsxLeft <= 0 || Date.now() > END) break;
-    vsxLeft--; r.vsx = await C.vsxCheck(r.ra, r.dec, r.varPeriod); r.cls = C.classify(r); await C.sleep(300);
+    if (vsxLeft <= 0 || per-- <= 0 || Date.now() > END) break;
+    vsxLeft--; const v = await C.vsxCheck(r.ra, r.dec, r.varPeriod);
+    if (v.error) { console.warn("変光星のVSX照会を中断:", v.text); vsxLeft = 0; break; } // つながらないときは無理に続けない
+    r.vsx = v; r.cls = C.classify(r);
   }
   for (const r of rows) if (r.cls.cls === "varnew" && !r.vsx) r.cls = { label: "変光星（VSX未照会）", cls: "varq" };
   return { rows, failed };
@@ -118,11 +122,26 @@ function save(sector, rows) {
   writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); writeJ(file("state.json"), state, 1);
 }
 
+// 前回、カタログの照会に失敗して「★候補?」のままになっている候補を、照会し直す
+async function recheck() {
+  const list = index.filter((x) => /\?$/.test(x.label)).slice(0, 30);
+  for (const x of list) {
+    const f = file("cand", sec4(x.sector) + ".json"), all = readJ(f, []), r = all.find((q) => q.tic === x.tic);
+    if (!r || !r.deep) continue;
+    await C.enrich(r);
+    Object.assign(x, { cls: r.cls.cls, label: r.cls.label, flags: r.vet.flags });
+    for (const q of seen[r.tic] || []) if (C.samePer(q.P, r.best.period)) q.label = r.cls.label;
+    if (r.cls.cls !== "cand" && r.cls.cls !== "rev") index = index.filter((q) => q !== x); // 食連星・既知などとわかった
+    writeJ(f, all); log(`照会し直し TIC ${r.tic}: ${r.cls.label}`);
+  }
+  if (list.length) { writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); }
+}
 async function main() {
   const lcPool = new Pool("worker.js", Math.max(1, CPUS), 5, 400e3), deepPool = new Pool("deepworker.js", 4, 1, 20 * 60e3);
   try {
     await Promise.all([C.loadPlanets(), C.loadCtoi()]);
     if (!C.catalogReady()) throw new Error("TOI・CTOIの一覧を取得できません。既知の惑星を候補と間違えるので、今回は中止します");
+    await recheck();
     const max = num("SECTOR_MAX", 111 + Math.floor((Date.now() - Date.UTC(2026, 10, 26)) / (27 * 864e5)));
     // 前回、通信の失敗で調べられなかった星をやり直す
     const again = state.failed.splice(0); const bySec = {}; for (const x of again) (bySec[x.sector] = bySec[x.sector] || []).push(x);
@@ -148,6 +167,7 @@ async function main() {
     state.runs = [...state.runs, { at: new Date(START).toISOString(), minutes: +((Date.now() - START) / 60e3).toFixed(1), ...tally }].slice(-60);
     writeJ(file("state.json"), state, 1);
     const txt = `調べた星 ${tally.stars}、★候補 ${tally.cand}、要確認 ${tally.rev}、詳しく確認 ${tally.deep}（別の星の混入 ${tally.blend}）、未登録の変光星 ${tally.varnew}、失敗 ${tally.failed}、通信量 ${(tally.bytes / 1e9).toFixed(1)} GB`;
+    const se = Object.entries(C.simbadErr); if (se.length) log("SIMBADの失敗:", se.map((x) => x.join(" ")).join(" / "));
     log(txt); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + "\n");
   }
 }

@@ -1,0 +1,47 @@
+name: 彗星さがし
+on:
+  schedule:
+    - cron: "11,41 * * * *" # 30分おき（SOHOの決まりは15分に1回まで。GitHubの混み具合で遅れたり抜けたりする）
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: comet
+  cancel-in-progress: false
+jobs:
+  comet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/cache@v6 # 前回までの画像を引き継ぐ（同じ画像を何度もダウンロードしない）
+        with:
+          path: .cache/comet
+          key: comet-${{ github.run_id }}
+          restore-keys: comet-
+      - name: 探索
+        env:
+          ISSUE_FILE: ${{ runner.temp }}/issue.md
+          PAGE_URL: https://naalso4212h2o.github.io/tess-hunter-auto/comet.html
+        run: node src/comet/run.js
+      - name: 結果を保存
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "彗星さがしの結果を更新"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1
+      - name: 注意点のない新しい候補をIssueで知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_FILE: ${{ runner.temp }}/issue.md
+        run: |
+          [ -f "$ISSUE_FILE" ] || exit 0
+          gh issue create --title "彗星の候補（$(date -u '+%Y-%m-%d %H:%M') UT）" --body-file "$ISSUE_FILE"
