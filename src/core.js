@@ -417,8 +417,7 @@ function buildPlanetPrompt(list) {
   return head + "\n" + list.map(starBlock).join("\n\n");
 }
 
-// 「詳しく確認」のあとも惑星の可能性が残っているか。★候補と、観測の限界で決めきれないだけの「要確認」
-const OPEN = /^1画素（21秒角）以内に|^差分画像では減光源を決められない|^減光が観測期間中に3回未満/;
-const maybePlanet = (r) => !!(r.deep && !r.deep.incomplete) && !(r.rp > JUDGE.R_MAX) && (r.cls.cls === "cand" || (r.cls.cls === "rev" && r.vet.flags.every((f) => OPEN.test(f))));
+// AIの精査に回すもの：「詳しく確認」のあとも★候補（★候補?を含む）のものだけ。要確認は回さない
+const forAI = (r) => r.cls.cls === "cand";
 
-module.exports = { buildPlanetPrompt, maybePlanet, simbadErr, BLS, JUDGE, DEEP, fmt, sleep, samePer, loadPlanets, loadCtoi, vsxCheck, isStrong, isWave, isBlend, classify, enrich, useSignal, okSignal, isKnownSig, otherSignals, catalogReady: () => !!planetMap && !!ctoiMap };
+module.exports = { buildPlanetPrompt, forAI, simbadErr, BLS, JUDGE, DEEP, fmt, sleep, samePer, loadPlanets, loadCtoi, vsxCheck, isStrong, isWave, isBlend, classify, enrich, useSignal, okSignal, isKnownSig, otherSignals, catalogReady: () => !!planetMap && !!ctoiMap };

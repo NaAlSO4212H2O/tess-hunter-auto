@@ -105,12 +105,12 @@ async function runChunk(sector, items, lcPool, deepPool) {
   for (const r of rows) if (r.cls.cls === "varnew" && !r.vsx) r.cls = { label: "変光星（VSX未照会）", cls: "varq" };
   return { rows, failed };
 }
-// 惑星の可能性が残ったものを、AIの精査待ちに入れる（data/ai/queue/）。結果は data/ai/result/ に入る
+// ★候補を、AIの精査待ちに入れる（data/ai/queue/）。結果は data/ai/result/ に入る
 function queueAI(r) {
   const id = `${sec4(r.sector)}-${r.tic}`, q = file("ai", "queue", id + ".md"), done = fs.existsSync(file("ai", "result", id + ".json"));
-  if (C.maybePlanet(r) && !done) { fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, C.buildPlanetPrompt([r])); }
-  else if (!C.maybePlanet(r) && !done && fs.existsSync(q)) fs.unlinkSync(q); // 照会し直して惑星ではないとわかった
-  return C.maybePlanet(r) ? id : null;
+  if (C.forAI(r) && !done) { fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, C.buildPlanetPrompt([r])); }
+  else if (!C.forAI(r) && !done && fs.existsSync(q)) fs.unlinkSync(q); // 照会し直して★候補ではなくなった
+  return C.forAI(r) || done ? id : null;
 }
 function save(sector, rows) {
   const f = file("all", sec4(sector) + ".csv");
