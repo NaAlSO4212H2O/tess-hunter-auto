@@ -1,7 +1,7 @@
 name: 彗星さがし
 on:
   schedule:
-    - cron: "11,41 * * * *" # 30分おき（SOHOの決まりは15分に1回まで。GitHubの混み具合で遅れたり抜けたりする）
+    - cron: "23,53 * * * *" # 30分おき（SOHOの決まりは15分に1回まで。GitHubの混み具合で遅れたり抜けたりする）
   workflow_dispatch:
 permissions:
   contents: write
