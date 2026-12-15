@@ -30,7 +30,10 @@ td button{padding:3px 10px;min-height:32px}.cand{color:var(--gold);font-weight:7
 "use strict";
 const $=(i)=>document.getElementById(i),fmt=(x,d)=>x!=null&&isFinite(x)?(+x).toFixed(d):"—",sec=(s)=>"s"+String(s).padStart(4,"0");
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
-const getJ=async(u)=>{const r=await fetch(u,{cache:"no-cache"});if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
+// データはリポジトリの最新版を直接読む（サイトの更新を待たない）。読めないときは、サイトに載っているものを使う
+const RAW="https://raw.githubusercontent.com/NaAlSO4212H2O/tess-hunter-auto/main/",LIVE=location.hostname.endsWith(".github.io");
+const getF=async(u)=>{if(LIVE)try{const r=await fetch(RAW+u,{cache:"no-cache"});if(r.ok||r.status===404)return r}catch(e){}return fetch(u,{cache:"no-cache"})};
+const getJ=async(u)=>{const r=await getF(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
 let list=[];const cache=new Map(),load=(s)=>{if(!cache.has(s))cache.set(s,getJ(`data/cand/${sec(s)}.json`).catch((e)=>{cache.delete(s);throw e}));return cache.get(s)};
 function shown(){const f=$("f").value,k=$("s").value,v=(x)=>x[k]==null?(k==="rp"?Infinity:-Infinity):x[k];return list.filter((x)=>!f||x.cls===f).sort((a,b)=>k==="rp"?v(a)-v(b):v(b)-v(a))}
 function render(){const L=shown(),tb=$("t");tb.replaceChildren();$("n").textContent=`${L.length}件${L.length>500?"（上から500件を表示）":""}`;$("dl").disabled=!L.length;
@@ -56,7 +59,7 @@ async function detail(x){const d=$("d");d.hidden=false;d.replaceChildren(el("p",
  if(x.ai){const A=el("section");A.append(el("h3","AIの精査"));let q=null;try{q=await getJ(`data/ai/result/${x.ai}.json`)}catch(e){}
   if(q){A.append(el("p",`判定: ${q.verdict}（確信度 ${q.confidence}）\n${q.reason||""}${q.next?"\n次にやること: "+q.next:""}`,"pre"));const U=el("p",null,"links");for(const u of q.sources||[])if(/^https:\/\//.test(u)){const a=el("a",new URL(u).hostname);a.href=u;a.target="_blank";a.rel="noopener";U.append(a)}A.append(U)}
   else A.append(el("p","精査待ちです（毎朝まとめて調べます）。"));
-  const b=el("button","AI精査用の文章をコピー");b.onclick=async()=>{try{const t=await fetch(`data/ai/queue/${x.ai}.md`);if(!t.ok)throw 0;await navigator.clipboard.writeText(await t.text());b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}};A.append(b);d.append(A)}
+  const b=el("button","AI精査用の文章をコピー");b.onclick=async()=>{try{const t=await getF(`data/ai/queue/${x.ai}.md`);if(!t.ok)throw 0;await navigator.clipboard.writeText(await t.text());b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}};A.append(b);d.append(A)}
  const K=el("p",null,"links");for(const [u,t] of [[`https://exofop.ipac.caltech.edu/tess/target.php?id=${encodeURIComponent(r.tic)}`,"ExoFOP"],[`https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${+r.ra}%20${+r.dec}&Radius=30&Radius.unit=arcsec`,"SIMBAD"]]){const a=el("a",t);a.href=u;a.target="_blank";a.rel="noopener";K.append(a)}d.append(K)
  }catch(e){d.replaceChildren(el("p","読み込めませんでした: "+e.message))}}
 $("dl").onclick=async()=>{const b=$("dl");b.disabled=true;try{const L=shown(),out=[];for(const s of new Set(L.map((x)=>x.sector))){const k=new Set(L.filter((x)=>x.sector===s).map((x)=>x.tic));out.push(...(await load(s)).filter((r)=>k.has(r.tic)))}

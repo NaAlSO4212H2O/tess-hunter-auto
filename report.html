@@ -21,8 +21,11 @@ nav a{margin-right:16px}img{max-width:100%;height:auto;display:block;border-radi
 <section class="card" id="l"><p>読み込み中…</p></section>
 </main><script>
 "use strict";
+// データはリポジトリの最新版を直接読む（サイトの更新を待たない）。読めないときは、サイトに載っているものを使う
+const RAW="https://raw.githubusercontent.com/NaAlSO4212H2O/tess-hunter-auto/main/",LIVE=location.hostname.endsWith(".github.io");
+const getF=async(u)=>{if(LIVE)try{const r=await fetch(RAW+u,{cache:"no-cache"});if(r.ok||r.status===404)return r}catch(e){}return fetch(u,{cache:"no-cache"})};
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
-(async()=>{const box=document.getElementById("l");try{const r=await fetch("data/reports.json",{cache:"no-cache"});if(r.status===404){box.replaceChildren(el("p","まだ報告がありません"));return}if(!r.ok)throw new Error("HTTP "+r.status);
+(async()=>{const box=document.getElementById("l");try{const r=await getF("data/reports.json");if(r.status===404){box.replaceChildren(el("p","まだ報告がありません"));return}if(!r.ok)throw new Error("HTTP "+r.status);
  const L=await r.json();box.replaceChildren();for(const x of L){const a=el("article");a.append(el("h2",x.title),el("p",new Date(x.at).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",dateStyle:"full",timeStyle:"short"}),"sub"),el("p",x.text,"pre"));box.append(a)}
  if(!L.length)box.append(el("p","まだ報告がありません"))}catch(e){box.replaceChildren(el("p","読み込めませんでした: "+e.message))}})();
 </script></body></html>
