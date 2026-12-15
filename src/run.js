@@ -105,6 +105,13 @@ async function runChunk(sector, items, lcPool, deepPool) {
   for (const r of rows) if (r.cls.cls === "varnew" && !r.vsx) r.cls = { label: "変光星（VSX未照会）", cls: "varq" };
   return { rows, failed };
 }
+// 惑星の可能性が残ったものを、AIの精査待ちに入れる（data/ai/queue/）。結果は data/ai/result/ に入る
+function queueAI(r) {
+  const id = `${sec4(r.sector)}-${r.tic}`, q = file("ai", "queue", id + ".md"), done = fs.existsSync(file("ai", "result", id + ".json"));
+  if (C.maybePlanet(r) && !done) { fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, C.buildPlanetPrompt([r])); }
+  else if (!C.maybePlanet(r) && !done && fs.existsSync(q)) fs.unlinkSync(q); // 照会し直して惑星ではないとわかった
+  return C.maybePlanet(r) ? id : null;
+}
 function save(sector, rows) {
   const f = file("all", sec4(sector) + ".csv");
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -116,7 +123,7 @@ function save(sector, rows) {
     const cf = file("cand", sec4(sector) + ".json"), keys = new Set(full.map((r) => r.tic));
     writeJ(cf, [...readJ(cf, []).filter((r) => !keys.has(r.tic)), ...full]);
     index = [...index.filter((x) => !(x.sector === sector && keys.has(x.tic))), ...full.map((r) => ({ tic: r.tic, sector, cls: r.cls.cls, label: r.cls.label, tmag: r.tmag, period: r.best.period, depth: r.vet.depth,
-      rp: r.rp, mes: r.vet.mes, n: r.vet.nTransits, nSec: r.deep ? r.deep.sectors.length : 0, snrAll: r.deep && r.deep.combined ? r.deep.combined.snr : null, sib: !!r.siblingOf, flags: r.vet.flags, at: r.at }))];
+      rp: r.rp, mes: r.vet.mes, n: r.vet.nTransits, nSec: r.deep ? r.deep.sectors.length : 0, snrAll: r.deep && r.deep.combined ? r.deep.combined.snr : null, sib: !!r.siblingOf, flags: r.vet.flags, at: r.at, ai: queueAI(r) }))];
   }
   for (const r of rows) { if (r.cls.cls === "cand") tally.cand++; if (r.cls.cls === "rev") tally.rev++; if (r.cls.cls === "varnew") tally.varnew++; }
   writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); writeJ(file("state.json"), state, 1);
@@ -124,12 +131,15 @@ function save(sector, rows) {
 
 // 前回、カタログの照会に失敗して「★候補?」のままになっている候補を、照会し直す
 async function recheck() {
+  for (const x of index) if (x.ai === undefined) { // AIの精査を付ける前に見つけたもの
+    const r = readJ(file("cand", sec4(x.sector) + ".json"), []).find((q) => q.tic === x.tic); x.ai = r ? queueAI(r) : null;
+  }
   const list = index.filter((x) => /\?$/.test(x.label)).slice(0, 30);
   for (const x of list) {
     const f = file("cand", sec4(x.sector) + ".json"), all = readJ(f, []), r = all.find((q) => q.tic === x.tic);
     if (!r || !r.deep) continue;
     await C.enrich(r);
-    Object.assign(x, { cls: r.cls.cls, label: r.cls.label, flags: r.vet.flags });
+    Object.assign(x, { cls: r.cls.cls, label: r.cls.label, flags: r.vet.flags, ai: queueAI(r) });
     for (const q of seen[r.tic] || []) if (C.samePer(q.P, r.best.period)) q.label = r.cls.label;
     if (r.cls.cls !== "cand" && r.cls.cls !== "rev") index = index.filter((q) => q !== x); // 食連星・既知などとわかった
     writeJ(f, all); log(`照会し直し TIC ${r.tic}: ${r.cls.label}`);

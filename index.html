@@ -52,6 +52,10 @@ async function detail(x){const d=$("d");d.hidden=false;d.replaceChildren(el("p",
  if(D&&D.diff)L.push(`減光源の位置: この星から ${fmt(D.diff.offsetArcsec,0)} 秒角（1画素は21秒角）、S/N ${fmt(D.diff.peakSnr,1)}`);
  L.push("注意点: "+(v.flags.length?v.flags.join("、"):"なし"));if(r.notes&&r.notes.length)L.push("参考: "+r.notes.join("、"));if(r.deepError)L.push("詳しく確認に失敗: "+r.deepError);d.append(el("p",L.join("\n"),"pre"));
  const P=el("div",null,"plots");d.append(P);fold(P,"減光のまわり（横: 中心からの時間、縦: 明るさの変化 ppm）",v.foldZoom||[],(q)=>(q*b.period*24).toFixed(1)+"h");fold(P,"1周期全体（横: 位相、縦: 明るさの変化 ppm）",v.foldFull||[],(q)=>q.toFixed(2));if(D&&D.diff)diff(P,D.diff);
+ if(x.ai){const A=el("section");A.append(el("h3","AIの精査"));let q=null;try{q=await getJ(`data/ai/result/${x.ai}.json`)}catch(e){}
+  if(q){A.append(el("p",`判定: ${q.verdict}（確信度 ${q.confidence}）\n${q.reason||""}${q.next?"\n次にやること: "+q.next:""}`,"pre"));const U=el("p",null,"links");for(const u of q.sources||[])if(/^https:\/\//.test(u)){const a=el("a",new URL(u).hostname);a.href=u;a.target="_blank";a.rel="noopener";U.append(a)}A.append(U)}
+  else A.append(el("p","精査待ちです（毎朝まとめて調べます）。"));
+  const b=el("button","AI精査用の文章をコピー");b.onclick=async()=>{try{const t=await fetch(`data/ai/queue/${x.ai}.md`);if(!t.ok)throw 0;await navigator.clipboard.writeText(await t.text());b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}};A.append(b);d.append(A)}
  const K=el("p",null,"links");for(const [u,t] of [[`https://exofop.ipac.caltech.edu/tess/target.php?id=${encodeURIComponent(r.tic)}`,"ExoFOP"],[`https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${+r.ra}%20${+r.dec}&Radius=30&Radius.unit=arcsec`,"SIMBAD"]]){const a=el("a",t);a.href=u;a.target="_blank";a.rel="noopener";K.append(a)}d.append(K)
  }catch(e){d.replaceChildren(el("p","読み込めませんでした: "+e.message))}}
 $("dl").onclick=async()=>{const b=$("dl");b.disabled=true;try{const L=shown(),out=[];for(const s of new Set(L.map((x)=>x.sector))){const k=new Set(L.filter((x)=>x.sector===s).map((x)=>x.tic));out.push(...(await load(s)).filter((r)=>k.has(r.tic)))}

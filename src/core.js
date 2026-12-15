@@ -339,4 +339,86 @@ const otherSignals = (r) => (r.signals || []).filter((x) => x.idx !== r.sigIdx &
   `周期 ${fmt(x.best.period, 4)} 日・深さ ${fmt(x.vet.depth * 1e6, 0)} ppm・MES ${fmt(x.vet.mes, 1)}・${x.vet.nTransits}回${isKnownSig(r, x.best.period) ? "（登録済み）" : "（登録なし）"}`);
 
 
-module.exports = { simbadErr, BLS, JUDGE, DEEP, fmt, sleep, samePer, loadPlanets, loadCtoi, vsxCheck, isStrong, isWave, isBlend, classify, enrich, useSignal, okSignal, isKnownSig, otherSignals, catalogReady: () => !!planetMap && !!ctoiMap };
+// ---------- AI精査用の文章（拡張機能と同じ） ----------
+function ppm(x) { return x == null || !isFinite(x) ? "欠" : Math.round((x - 1) * 1e6); }
+function starBlock(r, i) {
+  const b = r.best, v = r.vet, c = v.centroid, s = v.shape || {};
+  const pt = (v.perTransit && v.perTransit.list || []).map((x) => `${x.epoch}:${Math.round(x.depth * 1e6)}`).join(", ");
+  const full = (v.foldFull || []).map((p) => ppm(p.v)).join(" ");
+  const zoom = (v.foldZoom || []).map((p) => `${fmt(p.x * b.period * 24, 2)}h:${ppm(p.v)}`).join(" ");
+  return [
+    `### 候補${i + 1}: TIC ${r.tic}（セクター${r.sector}、自動判定: ${r.cls.label}）`,
+    `- 位置: RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}°（J2000）`,
+    `- 恒星: TESS等級 ${fmt(r.tmag, 2)}, 有効温度 ${fmt(r.teff, 0)} K, 半径 ${fmt(r.rStar, 2)} 太陽半径, logg ${fmt(r.logg, 2)}, CROWDSAP ${fmt(r.crowd, 3)}`,
+    `- Gaia: ${gaiaText(r.gaia)}`,
+    `- 信号: 周期 ${fmt(b.period, 5)} 日, T0 ${fmt(b.t0, 4)} BTJD, 継続時間 ${fmt(b.duration * 24, 2)} 時間, 深さ ${fmt(v.depth * 1e6, 0)} ppm, 推定惑星半径 ${fmt(r.rp, 2)} 地球半径`,
+    `- 検出の強さ: SNR ${fmt(v.snr, 1)}, ${v.mes != null ? `MES ${fmt(v.mes, 1)}（時刻ごとの雑音で重みづけしたS/N。TESS公式の下限は7.1）, ` : ""}SDE ${fmt(b.sde, 1)}, ゆっくりした雑音も考えたS/N ${fmt(v.snrRed, 1)}, 観測された減光 ${v.nTransits} 回, 点ごとのばらつき ${fmt(v.sigma * 1e6, 0)} ppm`,
+    `- 食連星チェック: 奇数回の深さ ${fmt(v.dOdd * 1e6, 0)} ppm / 偶数回 ${fmt(v.dEven * 1e6, 0)} ppm（差 ${fmt(v.oddEvenSig, 1)}σ）, 位相0.5の深さ ${fmt(v.dSec * 1e6, 0)} ppm（${fmt(v.secSig, 1)}σ）${v.sec2 ? `, 主な減光の次に深い所: 位相 ${fmt(v.sec2.phase, 2)}・${fmt(v.sec2.depth * 1e6, 0)} ppm（${fmt(v.sec2.sig, 1)}σ）` : ""}`,
+    `- 形チェック: 正弦波/箱型の当てはまり比 ${fmt(s.sinOverBox, 2)}（0.8超で波型）, トランジット外の変動 換算χ² ${fmt(s.ootChiRed, 1)}・RMS ${fmt(s.ootRms * 1e6, 0)} ppm${v.trap ? `, 台形の当てはめ: 全体の長さ ${fmt(v.trap.T14 * 24, 2)} 時間・底の平らな割合 ${fmt(v.trap.q * 100, 0)}%（0に近いほどV字）` : ""}`,
+    `- 重心チェック: ${c ? `列方向 ${fmt(c.col.shift, 4)} px（${fmt(c.col.sig, 1)}σ）, 行方向 ${fmt(c.row.shift, 4)} px（${fmt(c.row.sig, 1)}σ）` : "データなし"}`,
+    `- 恒星の密度から期待される継続時間（円軌道・中心通過）: ${r.phys && isFinite(r.phys.expDurH) ? `${fmt(r.phys.expDurH, 2)} 時間（観測${r.phys.obsDurH ? `${fmt(r.phys.obsDurH, 2)} 時間` : ""}は ${fmt(r.phys.ratio, 2)} 倍）, 軌道半径/恒星半径 ${fmt(r.phys.aOverR, 1)}` : (r.phys && r.phys.flags.length ? r.phys.flags.join("、") : "恒星の値が不明")}`,
+    ...(otherSignals(r).length ? [`- この星のほかの信号: ${otherSignals(r).join("、")}`] : []),
+    ...deepLines(r),
+    `- 1回ごとの深さ[ppm]（周期番号:深さ）: ${pt || "なし"}`,
+    `- 折りたたみ全体（位相-0.5〜+0.5を40区間、基準からのずれppm）: ${full}`,
+    `- トランジット付近の拡大（中心からの時間:ずれppm）: ${zoom}`,
+    `- 自動の注意点: ${v.flags.length ? v.flags.join("、") : "なし"}${r.notes && r.notes.length ? `（参考: ${r.notes.join("、")}）` : ""}`,
+    `- カタログ照会（TOI・確認済み惑星・コミュニティTOI）: ${r.cat ? r.cat.text : "未照会"}`,
+    `- VSX（変光星カタログ）: ${r.vsx ? r.vsx.text : "未照会"}`,
+    `- SIMBAD: ${r.simbad ? r.simbad.text : "未照会"}`,
+    `- ExoFOP: https://exofop.ipac.caltech.edu/tess/target.php?id=${r.tic}`,
+  ].join("\n");
+}
+// KOI と近くの星の要約（v1.8）
+function koiNearLines(d) {
+  const out = [];
+  if (d.koi) {
+    const km = DEEP.koiMatch(d);
+    out.push(!d.koi.kic ? "Kepler: 観測対象ではない（KIC番号なし）" :
+      `Kepler: KIC ${d.koi.kic}、KOI ${d.koi.rows.length}件` + (km ? `（同じ周期: ${km.row.kepoi_name}、判定 ${km.row.koi_disposition}）` : d.koi.rows.length ? "（同じ周期のものはなし）" : ""));
+  }
+  if (d.near) {
+    const sus = DEEP.nearSuspects(d);
+    out.push(`近くの星（42″以内、TIC）: ${Math.max(0, d.near.length - 1)}個。1画素以内で減光を説明できる星: ${sus.length ? sus.map((x) => `TIC ${x.id}（${x.sep.toFixed(0)}″、Tmag ${x.tmag.toFixed(1)}、必要な食 ${(x.need * 100).toFixed(1)}%）`).join("、") : "なし"}`);
+  }
+  return out;
+}
+// v2.0: 全セクター合計の、位相0.5以外の副食と減光の形
+const combExtra = (c) => (c.sec2 ? ` / 主な減光の次に深い所: 位相 ${fmt(c.sec2.phase, 3)}・${fmt(c.sec2.depth * 1e6, 0)} ppm（${fmt(c.sec2.sig, 1)}σ）` : "") +
+  (c.trap ? ` / 減光の全体の長さ ${fmt(c.trap.T14 * 24, 2)} 時間・底の平らな割合 ${fmt(c.trap.q * 100, 0)}%` : "");
+function deepLines(r) {
+  const d = r.deep;
+  if (!d) return ["- 全セクター・差分画像の確認: 未実施"];
+  const c = d.combined, di = d.diff, out = [];
+  out.push(`- 全セクターの確認（${d.sectors.length}セクター、各セクターで周期±1%を再探索）: ` +
+    d.sectors.map((s) => `S${s.sector}:${fmt(s.depth * 1e6, 0)}ppm/S/N${fmt(s.snr, 1)}/CROWDSAP${fmt(s.crowd, 2)}`).join(", "));
+  if (c) out.push(`- 全セクター合計: 周期 ${fmt(c.period, 6)} 日, 深さ ${fmt(c.depth * 1e6, 0)} ppm, S/N ${fmt(c.snr, 1)}, 奇偶差 ${fmt(c.oddEvenSig, 1)}σ, 位相0.5 ${fmt(c.dSec * 1e6, 0)} ppm（${fmt(c.secSig, 1)}σ）${combExtra(c)}`);
+  if (d.corr) out.push(`- 深さと混入量の順位相関: ρ=${fmt(d.corr.rho, 2)}（${d.corr.n}セクター）`);
+  out.push(...koiNearLines(d).map((x) => "- " + x));
+  if (di) out.push(`- 差分画像（セクター${di.sector}、${di.nTransits}回分）: 最大S/N ${fmt(di.peakSnr, 1)}, ターゲット画素のS/N ${fmt(di.targetSnr, 1)}, ` +
+    `減光源の推定位置はターゲットから ${fmt(di.offsetArcsec, 0)}″（方位角 ${fmt(di.posAngle, 0)}°、RA ${fmt(di.srcRa, 5)}, Dec ${fmt(di.srcDec, 5)}）, ` +
+    `画素ごとの減光率 最大画素 ${fmt(di.peakFrac * 1e6, 0)} ppm / ターゲット画素 ${fmt(di.targetFrac * 1e6, 0)} ppm`);
+  return out;
+}
+function buildPlanetPrompt(list) {
+  const head = `あなたは系外惑星のトランジット候補を精査する天文学者です。以下はNASAのTESS衛星（2分間隔のSPOC PDCSAP光度曲線、1セクター約27日）を、自作ツールで自動解析して見つけた候補です。
+処理: 品質フラグ除去→10分ビン化→1日幅の移動中央値で規格化→上側4σ外れ値除去→時刻ごと・継続時間ごとの雑音で重みづけした箱型探索（MES。周期0.2〜15日、継続時間0.75〜8時間）。変動の大きい星は、移動中央値の窓を変光周期に合わせて狭めている。数値はすべてこの処理後のもの。
+「全セクターの確認」「差分画像」がある候補は、MASTから全セクターの2分データとピクセルデータを取って調べた結果。差分画像で減光源がターゲットから1画素（21秒角）近く以上ずれていれば、近くの別の星が原因の可能性が高い。
+
+それぞれの候補について、次を判断してください。
+1. 判定: 「有望な惑星候補」「食連星」「背景の星の混入」「変光星・恒星活動」「装置由来・ノイズ」「判断できない」のどれか（確信度 高/中/低）
+2. 根拠: 減光の形（U字/V字/箱型/波型）、深さと恒星半径から見た惑星の大きさの妥当性、恒星の密度から期待される継続時間との整合、奇偶差・二次食・重心ずれ・1回ごとの深さのばらつき
+3. 周期の取り違え（本当の周期が2倍や半分の可能性）
+4. 次にやるべき確認（ExoFOPでのTCE/CTOI確認、他セクターのデータ、Gaiaでの近接星確認など。Gaia DR3の連星軌道と視線速度は照会済みで、各候補の「Gaia」の行にある）
+可能ならウェブ検索でExoFOPやSIMBADの情報も確かめてください。最後に、有望な順に並べた一覧と、Planet Hunters TESSなどへ報告する価値があるものを挙げてください。
+
+候補数: ${list.length}
+`;
+  return head + "\n" + list.map(starBlock).join("\n\n");
+}
+
+// 「詳しく確認」のあとも惑星の可能性が残っているか。★候補と、観測の限界で決めきれないだけの「要確認」
+const OPEN = /^1画素（21秒角）以内に|^差分画像では減光源を決められない|^減光が観測期間中に3回未満/;
+const maybePlanet = (r) => !!(r.deep && !r.deep.incomplete) && !(r.rp > JUDGE.R_MAX) && (r.cls.cls === "cand" || (r.cls.cls === "rev" && r.vet.flags.every((f) => OPEN.test(f))));
+
+module.exports = { buildPlanetPrompt, maybePlanet, simbadErr, BLS, JUDGE, DEEP, fmt, sleep, samePer, loadPlanets, loadCtoi, vsxCheck, isStrong, isWave, isBlend, classify, enrich, useSignal, okSignal, isKnownSig, otherSignals, catalogReady: () => !!planetMap && !!ctoiMap };
