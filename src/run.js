@@ -6,7 +6,7 @@ const C = require("./core.js"), { Pool } = require("./pool.js"), NET = require("
 const DATA = process.env.DATA_DIR || path.join(__dirname, "..", "data");
 const num = (k, d) => (Number.isFinite(parseFloat(process.env[k])) ? parseFloat(process.env[k]) : d);
 const START = Date.now(), END = START + num("MINUTES", 120) * 60e3, CHUNK = num("CHUNK", 1500), MAX_STARS = num("MAX_STARS", Infinity);
-const VSX_MAX = num("VSX_MAX", 600); // 変光星のVSX照会は、1回の実行でこの件数まで（1件に約1.5秒）
+const VSX_MAX = num("VSX_MAX", 100); // 変光星のVSX照会は、1回の実行でこの件数まで（GitHubからは、150件ほど続けると断られた。候補の照会のぶんを残しておく）
 const VSX_PER_CHUNK = 25;
 const CPUS = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
 const file = (...p) => path.join(DATA, ...p), sec4 = (s) => "s" + String(s).padStart(4, "0");
