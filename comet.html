@@ -17,7 +17,7 @@ nav a{margin-right:16px}img{max-width:100%;height:auto;display:block;border-radi
 </style></head><body><main>
 <nav aria-label="ページ" class="links"><a href="index.html">惑星さがし（TESS）</a><a href="comet.html" aria-current="page">彗星さがし（SOHO）</a><a href="report.html">毎朝の報告</a></nav>
 <h1>SOHO 彗星さがし：候補の一覧</h1>
-<p class="sub">SOHO衛星（ESA・NASA）のLASCO画像と、GOES-19衛星（NOAA）のCCOR-1画像から、動く点を自動で探しています。ここにあるのは候補で、彗星と確かめられたものではありません。多くは恒星・宇宙線・画像のむらです。</p>
+<p class="sub">SOHO衛星（ESA・NASA）のLASCO画像と、GOES-19衛星（NOAA）のCCOR-1画像、SOLAR-1衛星（NOAA）のCCOR-2画像から、動く点を自動で探しています。ここにあるのは候補で、彗星と確かめられたものではありません。多くは恒星・宇宙線・画像のむらです。</p>
 <section class="card"><h2>進み具合</h2><div id="prog" class="pre">読み込み中…</div></section>
 <section class="card"><div class="bar"><h2 style="margin:0">候補</h2>
 <label>表示 <select id="f"><option value="good">注意点なしだけ</option><option value="">すべて（注意点ありは14日分）</option></select></label>
@@ -35,8 +35,8 @@ const RAW="https://raw.githubusercontent.com/NaAlSO4212H2O/tess-hunter-auto/main
 const getF=async(u)=>{if(LIVE)try{const r=await fetch(RAW+u,{cache:"no-cache"});if(r.ok||r.status===404)return r}catch(e){}return fetch(u,{cache:"no-cache"})};
 const getJ=async(u)=>{const r=await getF(u);if(r.status===404)return null;if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
 let cands=[];
-const CN={c2:"LASCO C2",c3:"LASCO C3",ccor1:"GOES-19 CCOR-1"};
-const pos=(c)=>[`カメラ: ${CN[c.cam]}　画像: ${c.cam==="ccor1"?"1204x1205（NOAAの配信JPEG。北が上）":"1024x1024"}　原点(0,0): 左上　時刻: UT`,...c.pts.map((p)=>`${ut(p.time).replace(/-/g,"").replace(":","")}: ${Math.round(p.x+(c.cam==="ccor1"?84:0))}, ${Math.round(p.y+(c.cam==="ccor1"?86:0))}`)].join("\n");
+const CN={c2:"LASCO C2",c3:"LASCO C3",ccor1:"GOES-19 CCOR-1",ccor2:"SOLAR-1 CCOR-2"},IMG={ccor1:"1204x1205（NOAAの配信JPEG。北が上）",ccor2:"2048x1920（NOAAの元データ）"};
+const pos=(c)=>[`カメラ: ${CN[c.cam]}　画像: ${IMG[c.cam]||"1024x1024"}　原点(0,0): 左上　時刻: UT`,...c.pts.map((p)=>`${ut(p.time).replace(/-/g,"").replace(":","")}: ${Math.round(p.n?p.n[0]:p.x+(c.cam==="ccor1"?84:0))}, ${Math.round(p.n?p.n[1]:p.y+(c.cam==="ccor1"?86:0))}`)].join("\n");
 const shown=()=>cands.filter((c)=>!$("f").value||!c.info.flags.length).sort((a,b)=>$("s").value==="new"?b.pts[b.pts.length-1].time-a.pts[a.pts.length-1].time:b.info.score-a.info.score);
 function copyBtn(label,text){const b=el("button",label);b.onclick=async()=>{try{await navigator.clipboard.writeText(text);b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}setTimeout(()=>b.textContent=label,2500)};return b}
 function render(){const L=shown(),box=$("l");box.replaceChildren();$("n").textContent=`${L.length}件${L.length>60?"（上から60件を表示）":""}`;$("dl").disabled=!L.length;
