@@ -1,0 +1,14 @@
+{
+ "tic": "440388317",
+ "sector": 59,
+ "verdict": "別の星の混入",
+ "confidence": "高",
+ "reason": "明るい食連星ぎょしゃ座β星（β Aur、1.9等）の光の混入とみられる。β Aur は約3分角南西にあり、公転周期は3.96004673日。候補の周期1.97977日は、その半分（1.98002日）と合う。論文の極小時刻から計算した食の時刻とも、約2分の差で一致した。差分画像で最も強く暗くなる画素は、この星から約110秒角離れた写野の端にあり、SPOCの公式解析でも位置のずれは110±2.5秒角。減光は12回とも約1%で見えるが、この星のものではない。ExoFOPにTOI・CTOIの登録はない。",
+ "next": "",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=440388317&json",
+  "https://ar5iv.labs.arxiv.org/html/astro-ph/0703634",
+  "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/tess2022330181042-s0059-s0059-0000000440388317-00688_dvr.xml"
+ ],
+ "at": "2026-12-16T22:32:55Z"
+}
