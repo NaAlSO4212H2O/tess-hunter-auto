@@ -1,0 +1,12 @@
+{
+ "tic": "21538624",
+ "sector": 98,
+ "verdict": "雑音・装置由来",
+ "confidence": "高",
+ "reason": "セクター98の4回の減光は、すべてデータの切れ目の端にある（切れ目の始まりか終わりから0.1〜1.2時間）。うち1・2回目は、観測再開直後に星の位置のずれ（POS_CORR）が落ち着くまでの動きと同時に、明るさも回復していて、装置の影響とみられる。減光の前後がそろって写った回はない。セクター32・33の予測時刻4回の深さは16、535、-1417、-107 ppm（ばらつき約650 ppm）で、3600 ppmの減光はない。差分画像でもターゲット画素に減光の信号がない（S/N -1.2）。NASA Exoplanet ArchiveのTOI・確認済み惑星の表に登録はない。ExoFOPは保守中で、個別ページは確かめられなかった。",
+ "next": "",
+ "sources": [
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=select%20toi%2Ctid%2Ctfopwg_disp%2Cpl_orbper%20from%20toi%20where%20tid%20in%20%28279161423%2C220411074%2C21538624%2C158569305%2C52044949%29"
+ ],
+ "at": "2026-12-16T01:39:26Z"
+}

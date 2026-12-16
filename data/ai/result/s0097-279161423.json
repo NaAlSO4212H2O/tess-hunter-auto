@@ -1,0 +1,13 @@
+{
+ "tic": "279161423",
+ "sector": 97,
+ "verdict": "変光星・恒星活動",
+ "confidence": "高",
+ "reason": "全振幅約2.3%の自転変光があり、その周期2.454日が候補の周期2.405日とほぼ同じ。元の光度曲線を6セクター分見ると、予測時刻は明暗の波のいろいろな位相に当たり、毎回同じ形の減光はない。セクター97の1回ごとの深さは3000 ppmから-216 ppmまで変わり、位相0.5の値も-9.5σと負に振れる。継続時間6.6時間は期待値の1.8倍。黒点の形が変わる波を取り除いたときの残りと考えられる。SPOCの公式解析（セクター1〜13）にある信号は周期173日の別のもので、その2回の時刻を見ても、補正前の光度曲線に減光はなかった。NASA Exoplanet ArchiveのTOI・確認済み惑星の表に登録はない。ExoFOPは保守中で、個別ページは確かめられなかった。",
+ "next": "",
+ "sources": [
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=select%20toi%2Ctid%2Ctfopwg_disp%2Cpl_orbper%20from%20toi%20where%20tid%20in%20%28279161423%2C220411074%2C21538624%2C158569305%2C52044949%29",
+  "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/tess2018206190142-s0001-s0013-0000000279161423-00226_dvr.xml"
+ ],
+ "at": "2026-12-16T01:39:26Z"
+}

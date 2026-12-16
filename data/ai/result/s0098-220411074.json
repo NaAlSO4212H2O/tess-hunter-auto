@@ -1,0 +1,13 @@
+{
+ "tic": "220411074",
+ "sector": 98,
+ "verdict": "変光星・恒星活動",
+ "confidence": "高",
+ "reason": "全振幅約0.5%の自転変光があり、その周期1.620日が候補の周期1.615日とほぼ同じ。元の光度曲線を6セクター分見ると、波の形と振幅が数日で変わり、予測時刻がセクターごとに明るい山や暗い谷に当たる。位相のそろった減光はない。セクター98の中でも1回ごとの深さが約1000 ppmから0付近まで変わる。継続時間4.4時間は期待値の1.7倍。SPOCの公式解析（セクター1〜96）にも周期1.602日・約127 ppm・6.8時間の信号があるが、深さも周期も今回と違い、継続時間が期待値2.6時間より長すぎるため、自転変光の残りとみられる。NASA Exoplanet ArchiveのTOI・確認済み惑星の表に登録はない。ExoFOPは保守中で、個別ページは確かめられなかった。",
+ "next": "",
+ "sources": [
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=select%20toi%2Ctid%2Ctfopwg_disp%2Cpl_orbper%20from%20toi%20where%20tid%20in%20%28279161423%2C220411074%2C21538624%2C158569305%2C52044949%29",
+  "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/tess2018206190142-s0001-s0096-0000000220411074-01071_dvr.xml"
+ ],
+ "at": "2026-12-16T01:39:26Z"
+}
