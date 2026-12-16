@@ -3,12 +3,14 @@
 2つの探索をGitHub Actionsで自動で動かします。結果は公開ページで見られます。
 
 - **惑星さがし（TESS・K2）**：6時間おきに、1回最大5時間（`index.html`）
-- **彗星さがし（SOHO・GOES-19）**：30分おき（`comet.html`）
+- **彗星さがし（SOHO・GOES-19・SOLAR-1）**：30分おき（`comet.html`）
 
-## 彗星さがし（SOHO・GOES-19）
-SOHO衛星のLASCO画像と、GOES-19衛星のCCOR-1画像（NOAA、15分ごと）から動く点を探します。計算は、Chrome拡張 SOHO Comet Hunter v1.7 と同じプログラムです（`src/comet/`）。
+## 彗星さがし（SOHO・GOES-19・SOLAR-1）
+SOHO衛星のLASCO画像と、GOES-19衛星のCCOR-1画像とSOLAR-1衛星のCCOR-2画像（NOAA、どちらも15分ごと）から動く点を探します。計算は、Chrome拡張 SOHO Comet Hunter v1.7 と同じプログラムです（`src/comet/`）。
 
-- 使うカメラは `comet.config.json` で選ぶ（`true` でオン。今は C3・C2・CCOR-1 がオン）
+- 使うカメラは `comet.config.json` で選ぶ（`true` でオン。今は C3・C2・CCOR-1・CCOR-2 がオン）
+- CCOR-2は、配信JPEGではなく元データ（FITS）を使う。JPEGは縮小され、暗い部分が切り捨てられていて、報告された彗星候補の大半が写らないため（`src/comet/ccorfits.js`）。位置も元データ（2048×1920、左上が0,0）の画素で出るので、報告フォームにそのまま使える
+  - 実力の目安（2026年11〜12月の過去画像19区間、各8時間で確認）：Sungrazerに報告された彗星候補のうち、見つけられたのは明るめの3天体だけ。1枚ごとにはほとんど見えない暗いものは逃す。注意点のない候補には偽物も多い
 - CCOR-1の位置は、NOAAの配信JPEG（1204×1205、北が上）での画素。報告フォームが元データ（2048×1920）の位置を求めるときは、元データの画像で測り直す
 - 注意点のない新しい候補が見つかると、Issue を作って知らせる（GitHubの通知設定に応じて、メールやアプリに届く）
 - 注意点のない候補は、毎朝AIが画像と数値を見て精査し、結果を `data/comet/ai/` に書く
@@ -60,4 +62,4 @@ NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Acti
 - 動かす時間：Run workflow の画面で分を指定（300まで）。毎日の分は `.github/workflows/hunt.yml` の `'300'`
 - 止める：Actions →「星さがし」または「彗星さがし」→ 右上の「…」→ Disable workflow
 
-データ: SOHO/LASCO（ESA・NASA）、GOES-19/CCOR-1（NOAA）、MAST（STScI）/ TESS SPOC、NASA Exoplanet Archive、ExoFOP、Gaia（ESA）、AAVSO VSX、SIMBAD（CDS）
+データ: SOHO/LASCO（ESA・NASA）、GOES-19/CCOR-1・SOLAR-1/CCOR-2（NOAA）、MAST（STScI）/ TESS SPOC、NASA Exoplanet Archive、ExoFOP、Gaia（ESA）、AAVSO VSX、SIMBAD（CDS）

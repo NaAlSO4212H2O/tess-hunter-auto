@@ -1,17 +1,24 @@
-// SOHO/LASCO と GOES-19/CCOR-1 の新しい画像を取り寄せ、動く点（彗星の候補）を探して data/comet/ に保存する。報告は自動ではしない
+// SOHO/LASCO、GOES-19/CCOR-1、SOLAR-1/CCOR-2 の新しい画像を取り寄せ、動く点（彗星の候補）を探して data/comet/ に保存する。報告は自動ではしない
 const fs = require("fs"), path = require("path"), sharp = require("sharp");
-const Core = require("./core.js"), C = require("./cands.js");
+const Core = require("./core.js"), C = require("./cands.js"), Fits = require("./ccorfits.js");
 const ROOT = path.join(__dirname, "..", ".."), DATA = process.env.COMET_DATA || path.join(ROOT, "data", "comet"), CACHE = process.env.COMET_CACHE || path.join(ROOT, ".cache", "comet");
-const BASE = "https://soho.nascom.nasa.gov/data/REPROCESSING/Completed", CCOR = "https://services.swpc.noaa.gov/products/ccor1/jpegs", H = 3600e3, SIZE = 1024;
+const BASE = "https://soho.nascom.nasa.gov/data/REPROCESSING/Completed", CCOR = "https://services.swpc.noaa.gov/products/ccor1/jpegs", CCOR2 = "https://services.swpc.noaa.gov/products/ccor2/fits/", H = 3600e3, SIZE = 1024;
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "comet.config.json"), "utf8"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { if (e.code === "ENOENT") return d; throw e; } };
 const writeJ = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".tmp", JSON.stringify(x, (k, v) => (typeof v === "number" && !Number.isInteger(v) ? +v.toFixed(3) : v))); fs.renameSync(f + ".tmp", f); };
 
-// CCOR-1（NOAA）は、約3週間分の画像の一覧が1つのファイルになっている
+// CCOR-1（NOAA）は、約1か月分の画像の一覧が1つのファイルになっている
 async function listingCcor() {
   const res = await fetch(CCOR + ".json", { signal: AbortSignal.timeout(60000) }); if (!res.ok) throw new Error(`一覧の取得に失敗（ccor1、HTTP ${res.status}）`);
   return (await res.json()).map((x) => path.basename(x.url)).map((name) => ({ name, url: `${CCOR}/${name}`, ...C.parseName(name) })).filter((x) => x.time);
+}
+// CCOR-2は元データ（FITS、1枚約9MB）を取り、小さな画像に直して残す。配信JPEGには暗い彗星が写らないため
+async function listingCcor2() {
+  const res = await fetch(CCOR2, { signal: AbortSignal.timeout(60000) }); if (!res.ok) throw new Error(`一覧の取得に失敗（ccor2、HTTP ${res.status}）`);
+  const files = new Map(); // 同じ時刻の作り直しがあれば、あとのものを使う
+  for (const [, file, d, t] of (await res.text()).matchAll(/href="(CCOR2_1A_(\d{8})T(\d{4})\d\d_[^"\/]*\.fits)"/g)) { const name = `${d}_${t}_ccor2_1024.png`; files.set(name, { name, url: CCOR2 + file, ...C.parseName(name) }); }
+  return [...files.values()];
 }
 async function listing(cam, day) {
   const url = `${BASE}/${day.slice(0, 4)}/${cam}/${day}/`, res = await fetch(url, { signal: AbortSignal.timeout(60000) });
@@ -22,17 +29,23 @@ async function listing(cam, day) {
 }
 // SOHOの決まり（接続は15分に1回まで、一覧にある画像だけ）を守って、新しい画像だけを取る
 async function fetchNew(cams, hours, now, site) {
-  const stamp = path.join(CACHE, site === "ccor" ? "last-ccor.json" : "last.json"), last = readJ(stamp, { at: 0 }).at;
+  const stamp = path.join(CACHE, site === "soho" ? "last.json" : `last-${site}.json`), last = readJ(stamp, { at: 0 }).at;
   if (now - last < 15 * 60e3) { console.log("前回の接続から15分たっていないので、取得はしません"); return 0; }
   fs.mkdirSync(CACHE, { recursive: true }); writeJ(stamp, { at: now });
   let n = 0, bad = 0;
   for (const cam of cams) {
     const from = now - hours[cam] * H, days = [...new Set([C.ymd(from), C.ymd((from + now) / 2), C.ymd(now)])].sort();
-    let list = []; if (cam === "ccor1") list = await listingCcor(); else for (const d of days) list = list.concat(await listing(cam, d));
+    let list = []; if (cam === "ccor1") list = await listingCcor(); else if (cam === "ccor2") list = await listingCcor2(); else for (const d of days) list = list.concat(await listing(cam, d));
     for (const x of list.filter((x) => x.time >= from && !fs.existsSync(path.join(CACHE, x.name))).sort((a, b) => a.time - b.time)) {
       try {
         const res = await fetch(x.url, { signal: AbortSignal.timeout(120000) }); if (!res.ok) throw new Error("HTTP " + res.status);
-        const buf = Buffer.from(await res.arrayBuffer()), m = await sharp(buf, { failOn: "error" }).stats().then(() => sharp(buf).metadata());
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (cam === "ccor2") {
+          const r = Fits.render(buf, x.time), f = path.join(CACHE, x.name);
+          writeJ(f + ".json", { map: r.map.map((v) => Math.round(v * 1e7)) }); // 画素の位置を元データに戻すための係数（1e7倍の整数）
+          await sharp(r.data, { raw: { width: SIZE, height: SIZE, channels: 1 } }).png().toFile(f); n++; continue;
+        }
+        const m = await sharp(buf, { failOn: "error" }).stats().then(() => sharp(buf).metadata());
         if (cam === "ccor1" ? m.width !== 1204 || m.height !== 1205 : m.width !== SIZE || m.height !== SIZE) throw new Error("大きさが違う");
         fs.writeFileSync(path.join(CACHE, x.name), cam === "ccor1" ? await sharp(buf).extract({ left: C.CCOR_OFF.x, top: C.CCOR_OFF.y, width: SIZE, height: SIZE }).jpeg({ quality: 100, chromaSubsampling: "4:4:4" }).toBuffer() : buf); n++;
       } catch (e) { console.warn("画像を飛ばします", x.name, e.message); if (++bad >= 5) return n; } // 障害のときに何度も問い合わせない
@@ -73,12 +86,12 @@ async function strip(c, use, frames, times, cam) {
 
 async function main() {
   const now = +(process.env.COMET_NOW || Date.now()), status = readJ(path.join(DATA, "status.json"), { lastOk: 0 });
-  const cams = ["c3", "c2", "ccor1"].filter((c) => cfg[c]); if (!cams.length) throw new Error("comet.config.json でカメラがすべてオフになっています");
+  const cams = ["c3", "c2", "ccor1", "ccor2"].filter((c) => cfg[c]); if (!cams.length) throw new Error("comet.config.json でカメラがすべてオフになっています");
   // 実行が止まっていた時間があれば、そのぶんさかのぼる（最大24時間）
-  const gap = status.lastOk ? (now - status.lastOk) / H : 0, hours = { c3: cfg.hoursC3, c2: cfg.hoursC2, ccor1: cfg.hoursCcor1 };
+  const gap = status.lastOk ? (now - status.lastOk) / H : 0, hours = { c3: cfg.hoursC3, c2: cfg.hoursC2, ccor1: cfg.hoursCcor1, ccor2: cfg.hoursCcor2 };
   for (const c of cams) if (gap > hours[c] - 3) hours[c] = Math.min(24, Math.max(hours[c], gap + 3));
-  let got = 0; const errs = []; // 片方のサーバーが落ちていても、もう片方の画像は調べる。失敗は最後にエラーとして残す
-  if (!process.env.COMET_OFFLINE) for (const [site, list] of [["soho", cams.filter((c) => c !== "ccor1")], ["ccor", cams.filter((c) => c === "ccor1")]])
+  let got = 0; const errs = []; // 取得先のどれかが落ちていても、ほかの画像は調べる。失敗は最後にエラーとして残す
+  if (!process.env.COMET_OFFLINE) for (const [site, list] of [["soho", cams.filter((c) => !c.startsWith("ccor"))], ...cams.filter((c) => c.startsWith("ccor")).map((c) => [c, [c]])])
     if (list.length) try { got += await fetchNew(list, hours, now, site); } catch (e) { console.warn(site, e.message); errs.push(`${site}: ${e.message}`); }
   C.set(readJ(path.join(DATA, "cands.json"), []));
   const before = JSON.stringify(C.get().filter((c) => !c.info.flags.length).map((c) => [c.id, c.pts.length])), fresh = []; let nFr = 0;
@@ -87,7 +100,9 @@ async function main() {
     nFr += all.length; if (all.length < 7) { console.log(`${cam}: 画像が${all.length}枚しかないので解析しません`); continue; }
     const use = all.map((x) => x.name), times = all.map((x) => x.time), frames = []; for (const n of use) frames.push(await gray(n));
     const t = Date.now(), r = Core.analyze(frames, times, SIZE, SIZE, { camera: cam, scale: 1, k: cfg.k });
-    const pack = (x) => ({ info: x.info, fit: x.fit, pts: x.pts.map((p) => ({ name: use[p.f], time: times[p.f], x: p.x, y: p.y, snr: p.snr })) });
+    const maps = cam === "ccor2" ? use.map((n) => readJ(path.join(CACHE, n + ".json"), null)) : [];
+    const native = (p) => (maps[p.f] ? { n: Fits.toNative(maps[p.f].map.map((v) => v / 1e7), p.x, p.y) } : {});
+    const pack = (x) => ({ info: x.info, fit: x.fit, pts: x.pts.map((p) => ({ name: use[p.f], time: times[p.f], x: p.x, y: p.y, snr: p.snr, ...native(p) })) });
     const added = C.mergeCands(cam, r.tracks.map(pack), SIZE, r.stars.map(pack)); fresh.push(...added);
     console.log(`${cam}: ${use.length}枚を${((Date.now() - t) / 1000).toFixed(0)}秒で解析。並び ${r.tracks.length}、新しい候補 ${added.length}（注意点なし ${added.filter((c) => !c.info.flags.length).length}）`);
     // 注意点のない候補は、見て確かめるための画像とAI精査用の文章を残す
@@ -105,7 +120,7 @@ async function main() {
     writeJ(path.join(DATA, "cands.json"), C.get());
     writeJ(path.join(DATA, "status.json"), { lastOk: now, images: nFr, cams, total: C.get().length });
   }
-  for (const f of fs.existsSync(CACHE) ? fs.readdirSync(CACHE) : []) { const p = C.parseName(f); if (p && p.time < now - 26 * H) fs.unlinkSync(path.join(CACHE, f)); }
+  for (const f of fs.existsSync(CACHE) ? fs.readdirSync(CACHE) : []) { const p = C.parseName(f); if (p && p.time < now - 26 * H) for (const g of [f, f + ".json"]) fs.rmSync(path.join(CACHE, g), { force: true }); }
   const good = fresh.filter((c) => !c.info.flags.length);
   if (good.length && process.env.ISSUE_FILE) {
     const page = process.env.PAGE_URL ? `\n\n[画像つきの一覧](${process.env.PAGE_URL})` : "";

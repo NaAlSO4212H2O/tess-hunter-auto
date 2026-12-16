@@ -10,6 +10,7 @@
     c2: { starDrift: 12.6, vMin: 4, vMax: 160, rIn: 200, rOut: 730 },
     c3: { starDrift: 2.7, vMin: 1.5, vMax: 45, rIn: 85, rOut: 730 },
     ccor1: { starDrift: 3.6, vMin: 2, vMax: 64, rIn: 105, rOut: 480 }, // GOES-19。太陽を中心に1024×1024で切り出した画像（2026-12-15の40枚で恒星の動きを実測: 右へ毎時3.6、下へ0.6画素）
+    ccor2: { starDrift: 3.15, vMin: 2, vMax: 55, rIn: 105, rOut: 480, blur: 0.6, nBg: 12, k: 3.5, noisy: 1.8, clutter: 1.5 }, // SOLAR-1。元データから作った画像（ccorfits.js）。恒星が真横に動くように回してあり、1画素＝48.5秒角。ぼかし・背景の枚数・しきい値は、報告された彗星候補138点で測って決めた
   };
 
   // フレーム i の「背景」= 時間が離れた（gap 以上）フレームの中央値。恒星の動きの分だけ横にずらす
@@ -26,7 +27,7 @@
   // 両方の差のうち小さいほうを使うので、どちらでも明るく残る「動く点」だけが残る
   function residual(frames, times, i, W, H, opt) {
     const cam = CAM[opt.camera];
-    const set = backgroundSet(times, i, opt.gap || 3, opt.nBg || 6);
+    const set = backgroundSet(times, i, opt.gap || 3, opt.nBg || cam.nBg || 6);
     // v1.2: ずらす量を整数に丸めず、となりの画素との間を補間する。
     // 丸めると恒星が消えきらず、差分に「明暗の対」が残って、恒星を動く点として拾うことがあった
     const shifts = set.map((j) => cam.starDrift * opt.scale * (times[i] - times[j]) / 3600e3);
@@ -99,11 +100,11 @@
   // 1フレームの検出：しきい値を超える局所的な明るい点
   function detect(raw, W, H, opt) {
     const cam = CAM[opt.camera], sc = opt.scale;
-    const res = smooth(raw, W, H, Math.max(0.6, sc)); // 広がりは1024の画像で1画素
+    const res = smooth(raw, W, H, Math.max(0.6, sc * (cam.blur || 1))); // 広がりは1024の画像で1画素
     const cx = (opt.cx ?? 512) * sc, cy = (opt.cy ?? 512) * sc;
     const rIn = cam.rIn * sc, rOut = (opt.rOut ?? cam.rOut) * sc;
     const nz = tileNoise(res, W, H, Math.max(16, Math.round(32 * sc)));
-    const k = opt.k || 4.0, R = 2;
+    const k = cam.k || opt.k || 4.0, R = 2;
     const out = [];
     for (let y = R; y < H - R; y++) {
       const dy = y - cy;
@@ -280,7 +281,7 @@
   // v1.4: 太陽へ落ちていく彗星は加速する。C2では直線・一定の速さからのずれがすぐ大きくなり、途中で切れたり捨てられたりしていた。
   // 直線より明らかに合い、しかも加速が「太陽向き」で「太陽の重力で説明できる大きさ」のときだけ、加速つきの当てはめを使う
   const SUN_GM = 5.04;                    // 太陽の重力 GM［太陽半径^3/時^2］
-  const RSUN = { c2: 80.7, c3: 17.1, ccor1: 24.5 };    // 太陽半径1つ分の画素数（1024画像）
+  const RSUN = { c2: 80.7, c3: 17.1, ccor1: 24.5, ccor2: 20 };    // 太陽半径1つ分の画素数（1024画像）
   function posAt(fit, time) {
     const t = (time - fit.t0) / 3600e3, q = fit.quad;
     return q ? { x: q.x0 + q.vx * t + 0.5 * q.ax * t * t, y: q.y0 + q.vy * t + 0.5 * q.ay * t * t } : { x: fit.x0 + fit.vx * t, y: fit.y0 + fit.vy * t };
@@ -411,6 +412,30 @@
     return mask;
   }
 
+  // 明るさが時間とともに大きくゆれる場所（CCOR-2の支柱のまわりの縞、視野の縁）を 8×8 画素の区画ごとに調べ、mask に足す。
+  // ここから出る強い偽物が候補の枠を埋めて、本物を押し出すため。ゆれが全体の中央値の limit 倍を超える区画を外す
+  function noisyMask(frames, W, H, opt, mask, limit) {
+    const cam = CAM[opt.camera], sc = opt.scale, cx = (opt.cx ?? 512) * sc, cy = (opt.cy ?? 512) * sc, T = 8, nx = Math.ceil(W / T), ny = Math.ceil(H / T);
+    const lev = new Float32Array(nx * ny).fill(NaN), d = [], all = [];
+    for (let ty = 0; ty < ny; ty++) for (let tx = 0; tx < nx; tx++) {
+      const x0 = tx * T, y0 = ty * T, r = Math.hypot(x0 + T / 2 - cx, y0 + T / 2 - cy);
+      if (r < cam.rIn * sc || r > cam.rOut * sc) continue;
+      d.length = 0;
+      for (let i = 2; i < frames.length; i += 2) for (let y = y0; y < Math.min(H, y0 + T); y += 2) for (let x = x0; x < Math.min(W, x0 + T); x += 2) {
+        const a = frames[i][y * W + x], b = frames[i - 2][y * W + x];
+        d.push(!a !== !b ? 255 : a === 255 || a === 1 ? 64 : Math.abs(a - b)); // 欠けたり、振り切れたりする画素も騒がしいとみなす
+      }
+      if (!d.length) continue;
+      d.sort((a, b) => a - b); all.push(lev[ty * nx + tx] = d[Math.floor(d.length * 0.6)]);
+    }
+    const med = all.sort((a, b) => a - b)[all.length >> 1];
+    for (let ty = 0; ty < ny; ty++) for (let tx = 0; tx < nx; tx++) {
+      if (!(lev[ty * nx + tx] > limit * med)) continue;
+      for (let y = Math.max(0, ty * T - 4); y < Math.min(H, ty * T + T + 4); y++) for (let x = Math.max(0, tx * T - 4); x < Math.min(W, tx * T + T + 4); x++) mask[y * W + x] = 1;
+    }
+    return mask;
+  }
+
   // v1.2: 恒星かどうかを、元画像で長い時間をかけて確かめる。
   // 候補の真ん中の位置から「恒星と同じ動き」をした場合の位置を、候補の期間から1.5時間以上離れた画像で調べ、
   // そこにも点があれば恒星（短い時間の検出だけでは、恒星の速さを読み違えることがある）
@@ -494,6 +519,7 @@
   function analyze(frames, times, W, H, opt) {
     const dets = [];
     if (opt.useMask !== false) opt = { ...opt, mask: darkMask(frames, W, H, opt) };
+    if (opt.mask && CAM[opt.camera].noisy) noisyMask(frames, W, H, opt, opt.mask, CAM[opt.camera].noisy);
     for (let i = 0; i < frames.length; i++) {
       if (opt.progress) opt.progress(i, frames.length);
       const res = residual(frames, times, i, W, H, opt);
@@ -510,7 +536,7 @@
         const dens = t.pts.map((p) => Math.max(0, dm.at(p.x, p.y) - own.get(cellOf(p)) / frames.length));
         dens.sort((a, b) => a - b);
         info.clutter = dens[dens.length >> 1];
-        if (info.clutter > (opt.maxClutter ?? 0.4)) { info.flags.push("雑音の多い場所（遮光板や支柱の縁など）"); info.score *= 0.2; }
+        if (info.clutter > (opt.maxClutter ?? CAM[opt.camera].clutter ?? 0.4)) { info.flags.push("雑音の多い場所（遮光板や支柱の縁など）"); info.score *= 0.2; }
         // v1.2: 画像の空白をまたいだ並び・検出の抜けが多い並びは、偶然の並びのことが多い
         const fs = t.pts.map((p) => p.f);
         const span = fs[fs.length - 1] - fs[0] + 1;
@@ -554,7 +580,7 @@
     return { tracks, stars: all.filter((t) => t.info.starLike), nDet: dets.map((d) => d.length) };
   }
 
-  const api = { CAM, residual, detect, link, fitLine, fitTrack, posAt, characterize, analyze, backgroundSet, densityMap, starCheck, darkMask, vetTrack, smooth };
+  const api = { CAM, residual, detect, link, fitLine, fitTrack, posAt, characterize, analyze, backgroundSet, densityMap, starCheck, darkMask, noisyMask, vetTrack, smooth };
   if (typeof module !== "undefined") module.exports = api;
   else root.CometCore = api;
 })(typeof self !== "undefined" ? self : this);
