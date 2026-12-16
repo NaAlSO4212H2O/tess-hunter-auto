@@ -6,7 +6,7 @@ on:
     inputs:
       minutes:
         description: 動かす時間（分、300まで）
-        default: "120"
+        default: "300"
 permissions:
   contents: write
 concurrency: # 同時に2つ動かさない
@@ -25,9 +25,9 @@ jobs:
         run: node src/run.js --check
       - name: 探索
         env:
-          MINUTES: ${{ inputs.minutes || '120' }}
+          MINUTES: ${{ inputs.minutes || '300' }}
         run: |
-          case "$MINUTES" in ''|*[!0-9]*) MINUTES=120;; esac
+          case "$MINUTES" in ''|*[!0-9]*) MINUTES=300;; esac
           if [ "$MINUTES" -gt 300 ]; then MINUTES=300; fi
           MINUTES="$MINUTES" node src/run.js
       - name: 結果を保存
