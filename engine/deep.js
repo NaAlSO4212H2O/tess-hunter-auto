@@ -21,7 +21,7 @@
     const v = B().vet(c.t, c.f, res.best);
     return {
       sector: p.SECTOR, crowd: h.CROWDSAP, period: res.best.period, t0: res.best.t0, ra: p.RA_OBJ, dec: p.DEC_OBJ,
-      depth: v.depth, snr: v.snr, nTransits: v.nTransits, oddEvenSig: v.oddEvenSig, secSig: v.secSig,
+      depth: v.depth, snr: v.snr, nTransits: v.nTransits, oddEvenSig: v.oddEvenSig, secSig: v.secSig, parity: B().parityTiming(c.t, c.f, res.best),
       t: c.t, f: c.f, time: L.TIME, quality: L.QUALITY,
     };
   }
@@ -40,7 +40,7 @@
     const rb = B().refineEphemeris(t, f, best), v2 = B().vet(t, f, rb); // v2.0: 周期を細かく決め直す
     if (v2.snr >= 0.97 * v.snr) { best = rb; v = v2; }
     return { n, span: t[t.length - 1] - t[0], period: best.period, t0: best.t0, snrRed: v.snrRed, secSigR: v.secSigR, sec2: v.sec2, duration: Dd, trap: B().trapFit(t, f, best), depth: v.depth, snr: v.snr,
-      nTransits: v.nTransits, oddEvenSig: v.oddEvenSig, dOdd: v.dOdd, dEven: v.dEven, secSig: v.secSig, dSec: v.dSec };
+      nTransits: v.nTransits, oddEvenSig: v.oddEvenSig, dOdd: v.dOdd, dEven: v.dEven, secSig: v.secSig, dSec: v.dSec, parity: B().parityTiming(t, f, best) };
   }
 
   // 順位相関（スピアマン）
@@ -227,6 +227,11 @@
   // 光度曲線の深さと矛盾しないなら、「別の星」とは決められない（既知の惑星101例のうち2例を、これで誤って混入にしていた）
   const undecided = (di) => !!(di && di.lcDepth > 0 && di.nTransits < 4 && di.targetSnr > 0 && di.targetFrac * (1 + 3 / di.targetSnr) >= di.lcDepth);
   const isOffTarget = (di) => !!(di && !undecided(di) && di.nTransits >= 3 && di.peakSnr >= 8 && di.offsetArcsec > 15 && !(isFinite(di.targetFrac) && di.peakFrac > 0 && di.targetFrac / di.peakFrac >= 0.4));
+  // 1回おきに減光の時刻がずれる（周期2倍の食連星）。全セクターの合計で測り、1セクターしかなければその値を使う
+  function parityShift(d) {
+    const p = d && (d.combined ? d.combined.parity : d.sectors && d.sectors.length === 1 ? d.sectors[0].parity : null);
+    return p && p.sig > 5 && Math.abs(p.diffMin) > 3 ? p : null;
+  }
   // 結果から注意点を作る（app.js の判定に使う）
   function deepFlags(d) {
     const fl = [];
@@ -256,6 +261,8 @@
     if (s2 && s2.sig > 6 && s2.depth > 0.02 * c.depth && !(c.dSec < -0.02 * c.depth) && Math.abs(Math.abs(s2.phase) - 0.5) > c.duration / c.period / 2)
       fl.push(`全セクター合計で位相${s2.phase.toFixed(3)}にも減光（${Math.round(s2.depth * 1e6)} ppm、${s2.sig.toFixed(1)}σ）：だ円軌道の食連星の可能性`);
     if (c && c.oddEvenSig > 3) fl.push(`全セクター合計で奇数回と偶数回の深さが違う（${c.oddEvenSig.toFixed(1)}σ）：周期2倍の食連星の可能性`);
+    const ps = parityShift(d);
+    if (ps) fl.push(`奇数回と偶数回で減光の時刻が${Math.abs(ps.diffMin).toFixed(0)}分ずれる（${ps.sig.toFixed(1)}σ）：周期2倍の食連星`);
     // v1.8: Kepler の KOI 判定と照合（同じ周期・2倍・半分）
     const km = koiMatch(d);
     if (km) {
@@ -341,7 +348,7 @@
   const isVarBlend = (d) => varFlags(d).some((f) => /^変光している画素がターゲットから/.test(f));
   const isVarUnconfirmed = (d) => varFlags(d).some((f) => /^他のセクターでは同じ周期|はっきりしない/.test(f));
 
-  const api = { sectorCheck, combinedCheck, spearman, diffImage, diffRows, isOffTarget, undecided, deepFlags, varDiffImage, varSectorCheck, varFlags, samePeriod, isVarBlend, isVarUnconfirmed, koiMatch, nearSuspects, blendTest };
+  const api = { sectorCheck, combinedCheck, spearman, diffImage, diffRows, isOffTarget, undecided, parityShift, deepFlags, varDiffImage, varSectorCheck, varFlags, samePeriod, isVarBlend, isVarUnconfirmed, koiMatch, nearSuspects, blendTest };
   if (typeof module !== "undefined") module.exports = api;
   else root.DEEP = api;
 })(typeof self !== "undefined" ? self : this);
