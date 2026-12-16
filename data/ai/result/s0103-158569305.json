@@ -3,10 +3,11 @@
  "sector": 103,
  "verdict": "雑音・装置由来",
  "confidence": "高",
- "reason": "セクター103では予測時刻に約400 ppmの減光があるが、深さは79〜830 ppmとばらつく。6回のうち2回は、迷光が強くて除かれた区間の直後にある。すぐ後のセクター104・105・106では、測れた13回の平均が約-20 ppm（1回のばらつき約150 ppm）で、減光がない。時刻を前後2.4時間ずらして探しても、最大で約100 ppmだった。本当の惑星なら、続くセクターで消えない。セクター2・29・69・96の平均も-27〜130 ppmにとどまる。恒星の明るさと継続時間に無理はないが、減光が再現しない。NASA Exoplanet ArchiveのTOI・確認済み惑星の表に登録はない。ExoFOPは保守中で、個別ページは確かめられなかった。",
+ "reason": "セクター103では予測時刻に約400 ppmの減光があるが、深さは79〜830 ppmとばらつく。6回のうち2回は、迷光が強くて除かれた区間の直後にある。すぐ後のセクター104・105・106では、測れた13回の平均が約-20 ppm（1回のばらつき約150 ppm）で、減光がない。時刻を前後2.4時間ずらして探しても、最大で約100 ppmだった。本当の惑星なら、続くセクターで消えない。セクター2・29・69・96の平均も-27〜130 ppmにとどまる。恒星の明るさと継続時間に無理はないが、減光が再現しない。NASA Exoplanet ArchiveのTOI・確認済み惑星の表に登録はない。ExoFOPにもTOI・CTOIの登録はない（復旧後に確認）。",
  "next": "",
  "sources": [
-  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=select%20toi%2Ctid%2Ctfopwg_disp%2Cpl_orbper%20from%20toi%20where%20tid%20in%20%28279161423%2C220411074%2C21538624%2C158569305%2C52044949%29"
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=select%20toi%2Ctid%2Ctfopwg_disp%2Cpl_orbper%20from%20toi%20where%20tid%20in%20%28279161423%2C220411074%2C21538624%2C158569305%2C52044949%29",
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=158569305&json"
  ],
  "at": "2026-12-16T01:39:26Z"
 }
