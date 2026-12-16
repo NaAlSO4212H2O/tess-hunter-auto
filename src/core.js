@@ -1,7 +1,7 @@
 // カタログの照会と判定（拡張機能 TESS Planet Hunter v2.1 の app.js から、画面に関係しない部分を取り出したもの）
 const BLS = require("../engine/bls.js"), JUDGE = require("../engine/judge.js");
 globalThis.BLS = BLS; globalThis.FITS = require("../engine/fits.js");
-const DEEP = require("../engine/deep.js");
+const DEEP = require("../engine/deep.js"), ORIGIN = require("./origin.js");
 const runCtl = null;
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 const TAP = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=";
@@ -102,6 +102,29 @@ function vsxCheck(ra, dec, period) {
   vsxChain = job.catch(() => {});
   return job;
 }
+// 3°以内の明るい変光星の一覧（同じCCD列の食連星を探すため）。順番待ちは vsxCheck と共通
+function vsxWide(ra, dec) {
+  const job = vsxChain.then(async () => {
+    for (let i = 0; ; i++) {
+      try {
+        const res = await fetchT(`${VSX_API}&ra=${ra.toFixed(5)}&dec=${dec.toFixed(5)}&radius=${ORIGIN.RADIUS}&tomag=${ORIGIN.MAX_MAG}`, 90000);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const j = await res.json();
+        if (!j || !("VSXObjects" in j)) throw new Error("形式が違う");
+        await sleep(1200);
+        return vsxItems(j, ra, dec);
+      } catch (e) { if (i >= 2) throw e; await sleep(8000 * (i + 1)); }
+    }
+  });
+  vsxChain = job.catch(() => {});
+  return job;
+}
+const vsxItems = (j, ra, dec) => deepFind(j.VSXObjects).map((o) => {
+  const x = { oid: pick(o, /^oid$/i), name: pick(o, /^name$/i), type: pick(o, /variabilitytype|^type$/i),
+    P: parseFloat(pick(o, /^period$/i)), ra: parseFloat(pick(o, /^ra/i)), dec: parseFloat(pick(o, /^dec/i)) };
+  x.r = isFinite(x.ra) && isFinite(x.dec) ? angDistAs(ra, dec, x.ra, x.dec) : NaN;
+  return x;
+});
 async function vsxOnce(ra, dec, period) {
   const out = { found: false, text: "なし", items: [] };
   if (!isFinite(ra) || !isFinite(dec)) { out.text = "位置不明"; out.error = true; return out; }
@@ -116,12 +139,7 @@ async function vsxOnce(ra, dec, period) {
     if (runCtl && runCtl.signal.aborted) throw e;
     out.text = `VSX照会失敗（${e.message || e}）`; out.error = true; return out; // 失敗を「なし」と扱わない
   }
-  out.items = deepFind(j.VSXObjects).map((o) => {
-    const x = { oid: pick(o, /^oid$/i), name: pick(o, /^name$/i), type: pick(o, /variabilitytype|^type$/i),
-      P: parseFloat(pick(o, /^period$/i)), ra: parseFloat(pick(o, /^ra/i)), dec: parseFloat(pick(o, /^dec/i)) };
-    x.r = isFinite(x.ra) && isFinite(x.dec) ? angDistAs(ra, dec, x.ra, x.dec) : NaN;
-    return x;
-  }).filter((x) => x.name && !/^EP$/i.test(String(x.type || "").trim())).sort( // EP＝惑星の通過。変光星ではないので除く（v2.1）
+  out.items = vsxItems(j, ra, dec).filter((x) => x.name && !/^EP$/i.test(String(x.type || "").trim())).sort( // EP＝惑星の通過。変光星ではないので除く（v2.1）
     (a, b) => (a.r || 0) - (b.r || 0));
   if (out.items.length) {
     out.found = true;
@@ -239,7 +257,7 @@ async function fetchCtoi() {
 
 const isStrong = (r) => JUDGE.isStrong(r.best, r.vet); // 基準は judge.js
 // 差分画像か、深さと混入量の連動で「近くの別の星」とわかったもの（v1.5）
-const isBlend = (r) => !!(r.deep && r.deep.kind !== "var" && DEEP.deepFlags(r.deep).some((f) => /^差分画像で減光源|混入量と連動|誤検出と判定（重心のずれ|別の天体と周期が一致）/.test(f)));
+const isBlend = (r) => !!(r.colEB && r.colEB.found) || !!(r.deep && r.deep.kind !== "var" && DEEP.deepFlags(r.deep).some((f) => /^差分画像で減光源|混入量と連動|誤検出と判定（重心のずれ|別の天体と周期が一致）/.test(f)));
 const isWave = (r) => JUDGE.isWave(r.vet);
 function varLabel(r) {
   if (r.vsx && r.vsx.found) return { label: "変光星（既知）", cls: "var" };
@@ -265,11 +283,13 @@ function classify(r) {
     if (r.cat && r.cat.known && r.cat.sameSignal) return { label: "既知", cls: "known" };
     if (isBlend(r)) return { label: "別の星（混入）", cls: "blend" }; // v1.5: 詳しく確認で近くの別の星の減光とわかったもの
     if (r.deep && r.deep.combined && r.deep.combined.oddEvenSig > 3) return ebLabel(r, "周期2倍"); // v1.6
+    if (r.deep && r.deep.kind !== "var" && DEEP.parityShift(r.deep)) return ebLabel(r, "周期2倍・時刻のずれ");
+    if (r.tessEB && r.tessEB.found && samePer(r.best.period, r.tessEB.P)) return ebLabel(r, "TESS食連星カタログ");
     const ev = JUDGE.evidence(r);
     if (ev.eb) return ebLabel(r, ev.eb.why); // v2.0
     if (r.vsx && r.vsx.found) return { label: "要確認", cls: "rev" }; // 既知の変光星（食連星など）の上
     if (v.flags.length || ev.flags.length) return { label: "要確認", cls: "rev" };
-    if ((r.deep && r.deep.incomplete) || (r.cat && (r.cat.error || r.cat.ctoiError)) || (r.vsx && r.vsx.error) || (r.gaia && r.gaia.error)) return { label: "★候補?", cls: "cand" };
+    if ((r.deep && r.deep.incomplete) || (r.cat && (r.cat.error || r.cat.ctoiError)) || (r.vsx && r.vsx.error) || (r.gaia && r.gaia.error) || (r.colEB && r.colEB.error)) return { label: "★候補?", cls: "cand" };
     return { label: "★候補", cls: "cand" };
   }
   if (r.isVariable) return varLabel(r);
@@ -322,15 +342,33 @@ async function enrich(r, net = true) {
   if (strong && !isWave(r)) r.vet.flags.push(...JUDGE.evidence(r).flags);
   if (r.siblingOf) r.notes.push(`登録済みの惑星（周期 ${fmt(r.siblingOf, 4)} 日）とは別の信号`);
   r.cls = classify(r);
+  if (net && needOrigin(r)) await originCheck(r);
+  addOriginFlags(r); r.cls = classify(r);
   return r;
 }
+// 「詳しく確認」のあとも残った候補と、1つのセクターだけで深い信号は、光の漏れ込みと食連星カタログも調べる（数が少ないので相手の負担は小さい）
+const needOrigin = (r) => !!(r.deep && r.deep.kind !== "var" && r.mission !== "K2" && (r.cls.cls === "cand" || (r.cls.cls === "rev" && r.vet.flags.some((f) => /^セクターごとに深さが大きく違う|^他のセクターの半数以上で/.test(f)))));
+async function originCheck(r) {
+  const io = { fetchT, sleep, FITS };
+  try { r.colEB = await ORIGIN.columnCheck(r, await vsxWide(r.ra, r.dec), (ra, dec, s) => ORIGIN.ccdPos(ra, dec, s, io)); }
+  catch (e) { r.colEB = { found: false, error: String(e.message || e) }; }
+  try { r.tessEB = await ORIGIN.tessEB(r.tic, io); }
+  catch (e) { r.tessEB = { found: false, error: String(e.message || e) }; } // 参考のカタログなので、つながらなくても候補は止めない
+}
+function addOriginFlags(r) {
+  const f = ORIGIN.columnFlag(r.colEB); if (f) r.vet.flags.push(f);
+  if (r.tessEB && r.tessEB.found) r.vet.flags.push(`TESS食連星カタログに登録あり（${fmt(r.tessEB.P, 4)}日）`);
+}
+const originLines = (r) => [
+  ...(r.colEB ? [`- 同じCCD列の食連星（VSX、${ORIGIN.RADIUS}°以内・${ORIGIN.MAX_MAG}等まで）: ${r.colEB.error ? `照会失敗（${r.colEB.error}）` : ORIGIN.columnFlag(r.colEB) || `周期の合うものなし${r.colEB.offColumn ? `（周期だけ合うが列は違う: ${r.colEB.offColumn.join("、")}）` : ""}`}`] : []),
+  ...(r.tessEB ? [`- TESS食連星カタログ: ${r.tessEB.error ? `照会失敗（${r.tessEB.error}）` : r.tessEB.found ? `登録あり（${fmt(r.tessEB.P, 4)}日）` : "なし"}`] : [])];
 
 // v2.1: 1つの星に複数の信号があるとき、どれを主な信号として表示・判定するかを切り替える
 function useSignal(r, i) {
   const x = r.signals.find((q) => q.idx === i);
   r.sigIdx = i; r.best = x.best; r.vet = x.vet;
   r.rp = r.rStar && r.vet.depth > 0 ? Math.sqrt(r.vet.depth) * r.rStar * 109.1 : null;
-  delete r.deep;
+  delete r.deep; delete r.colEB; delete r.tessEB;
 }
 const okSignal = (x) => JUDGE.isStrong(x.best, x.vet) && !JUDGE.isWave(x.vet);
 const isKnownSig = (r, P) => !!(r.cat && r.cat.items.some((it) => samePer(P, it.P)));
@@ -377,6 +415,7 @@ function starBlock(r, i) {
     `- 自動の注意点: ${v.flags.length ? v.flags.join("、") : "なし"}${r.notes && r.notes.length ? `（参考: ${r.notes.join("、")}）` : ""}`,
     `- カタログ照会（TOI・確認済み惑星・コミュニティTOI）: ${r.cat ? r.cat.text : "未照会"}`,
     `- VSX（変光星カタログ）: ${r.vsx ? r.vsx.text : "未照会"}`,
+    ...originLines(r),
     `- SIMBAD: ${r.simbad ? r.simbad.text : "未照会"}`,
     `- ExoFOP: https://exofop.ipac.caltech.edu/tess/target.php?id=${r.tic}`,
   ].join("\n");
@@ -404,7 +443,7 @@ function deepLines(r) {
   const c = d.combined, di = d.diff, out = [];
   out.push(`- 全セクターの確認（${d.sectors.length}セクター、各セクターで周期±1%を再探索）: ` +
     d.sectors.map((s) => `S${s.sector}:${fmt(s.depth * 1e6, 0)}ppm/S/N${fmt(s.snr, 1)}/CROWDSAP${fmt(s.crowd, 2)}`).join(", "));
-  if (c) out.push(`- 全セクター合計: 周期 ${fmt(c.period, 6)} 日, 深さ ${fmt(c.depth * 1e6, 0)} ppm, S/N ${fmt(c.snr, 1)}, 奇偶差 ${fmt(c.oddEvenSig, 1)}σ, 位相0.5 ${fmt(c.dSec * 1e6, 0)} ppm（${fmt(c.secSig, 1)}σ）${combExtra(c)}`);
+  if (c) out.push(`- 全セクター合計: 周期 ${fmt(c.period, 6)} 日, 深さ ${fmt(c.depth * 1e6, 0)} ppm, S/N ${fmt(c.snr, 1)}, 奇偶差 ${fmt(c.oddEvenSig, 1)}σ, 位相0.5 ${fmt(c.dSec * 1e6, 0)} ppm（${fmt(c.secSig, 1)}σ）${combExtra(c)}${c.parity ? ` / 奇数回と偶数回の時刻のずれ ${fmt(c.parity.diffMin, 1)}±${fmt(c.parity.errMin, 1)} 分` : ""}`);
   if (d.corr) out.push(`- 深さと混入量の順位相関: ρ=${fmt(d.corr.rho, 2)}（${d.corr.n}セクター）`);
   out.push(...koiNearLines(d).map((x) => "- " + x));
   if (di) out.push(`- 差分画像（セクター${di.sector}、${di.nTransits}回分）: 最大S/N ${fmt(di.peakSnr, 1)}, ターゲット画素のS/N ${fmt(di.targetSnr, 1)}, ` +

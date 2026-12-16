@@ -299,6 +299,46 @@
     return { ...best, period: P, t0: refineT0(t, c0, P) };
   }
 
+  // 奇数回と偶数回で、減光の時刻がずれていないか。よく似た2つの星がだ円軌道で回る食連星を半分の周期で折りたたむと、
+  // 深さはほぼ同じでも、時刻が1回おきにずれる（例：TIC 270404572 は31分）。惑星では起こらない
+  // 1回ごとに台形の中心を測り、「一定の周期＋1回おきのずれ」を当てはめる。誤差は1回ごとの時刻のばらつきから求める
+  function parityTiming(t, f, best) {
+    const P = best.period, t0 = best.t0, tr = trapFit(t, f, best);
+    if (!tr) return null;
+    const win = Math.min(1.2 * tr.T14, P / 2), lim = Math.min(0.5 * tr.T14, P / 4), by = new Map();
+    for (let i = 0; i < t.length; i++) {
+      const e = Math.round((t[i] - t0) / P), x = t[i] - t0 - e * P;
+      if (Math.abs(x) < win) { if (!by.has(e)) by.set(e, []); by.get(e).push([x, f[i]]); }
+    }
+    const step = lim / 40, want = 2 * win / (10 / 1440);
+    let ev = [];
+    for (const [e, pts] of by) {
+      if (pts.length < 0.7 * want) continue; // 途中で切れた減光は、中心がずれて測られる
+      const chi = [];
+      for (let j = -40; j <= 40; j++) {
+        let n = 0, sm = 0, smm = 0, sy = 0, smy = 0, syy = 0;
+        for (const [x, y0] of pts) { const m = trapW(Math.abs(x - j * step), tr.T14, tr.q), y = y0 - 1; n++; sm += m; smm += m * m; sy += y; smy += m * y; syy += y * y; }
+        const det = n * smm - sm * sm, A = det > 0 ? (n * smy - sm * sy) / det : 0;
+        chi.push(A < 0 ? syy - A * smy - (sy - A * sm) / n * sy : Infinity);
+      }
+      let k = 0; for (let j = 1; j < chi.length; j++) if (chi[j] < chi[k]) k = j;
+      if (k < 1 || k > 79 || !isFinite(chi[k - 1] + chi[k] + chi[k + 1])) continue;
+      const d = chi[k - 1] - 2 * chi[k] + chi[k + 1];
+      ev.push([e, (k - 40 + (d > 0 ? 0.5 * (chi[k - 1] - chi[k + 1]) / d : 0)) * step]);
+    }
+    for (let pass = 0; ; pass++) {
+      const nOdd = ev.filter((x) => x[0] % 2).length, n = ev.length;
+      if (nOdd < 3 || n - nOdd < 3 || n < 7) return null;
+      const m = ev.reduce((a, x) => a + x[0], 0) / n, rows = ev.map(([e]) => [1, e - m, e % 2 ? 0.5 : -0.5]);
+      const { coef } = lstsq(rows, ev.map((x) => x[1])), res = ev.map((x, i) => x[1] - rows[i].reduce((a, v, j) => a + v * coef[j], 0));
+      const mdv = mad(Float64Array.from(res)), keep = ev.filter((x, i) => Math.abs(res[i]) <= Math.max(5 * mdv, step));
+      if (pass < 2 && keep.length < n) { ev = keep; continue; }
+      const s = Math.max(Math.sqrt(res.reduce((a, x) => a + x * x, 0) / (n - 3)), step / 4);
+      const err = s * Math.sqrt(1 / nOdd + 1 / (n - nOdd));
+      return { diffMin: coef[2] * 1440, errMin: err * 1440, sig: Math.abs(coef[2]) / err, nOdd, nEven: n - nOdd };
+    }
+  }
+
   // 線形最小二乗（小さな正規方程式をガウス消去で解く）
   function lstsq(rows, y) {
     const m = rows[0].length;
@@ -779,7 +819,7 @@
     return { raw, binned: { t, f, trend: dt.trend }, flat: s0.flat, bls: { freqs: s0.freqs, power: s0.power, best: s0.best }, vet: s0.vet, variab, signals };
   }
 
-  const api = { analyze, bls, vet, clean, binTime, detrend, clipUpper, phaseOf, median, mad, shapeTest, variability, guessType, physicalCheck, trapFit, refineEphemeris };
+  const api = { analyze, bls, vet, clean, binTime, detrend, clipUpper, phaseOf, median, mad, shapeTest, variability, guessType, physicalCheck, parityTiming, trapFit, refineEphemeris };
   if (typeof module !== "undefined") module.exports = api;
   else root.BLS = api;
 })(typeof self !== "undefined" ? self : this);

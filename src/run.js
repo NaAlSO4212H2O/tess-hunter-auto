@@ -210,7 +210,27 @@ async function main() {
     log(txt); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + "\n");
   }
 }
+// 通信なしの自己点検：1回おきに時刻がずれる食連星だけを見分け、惑星は通すこと。周期の照合と、カタログのページの読み取り
+function checkOffline() {
+  const O = require("./origin.js"), must = (ok, what) => { if (!ok) throw new Error("自己点検に失敗: " + what); };
+  const make = (shiftMin) => {
+    const t = [], f = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+    for (let x = 0; x < 81; x += 10 / 1440) {
+      const e = Math.round((x - 2) / 3), d = Math.abs(x - 2 - 3 * e - (e % 2 ? 0.5 : -0.5) * shiftMin / 1440) * 24;
+      t.push(x); f.push(1 - 0.003 * Math.min(1, Math.max(0, (1.5 - d) / 0.7)) + 0.0008 * rnd());
+    }
+    return C.BLS.parityTiming(t, f, { period: 3, t0: 2, duration: 2.5 / 24 });
+  };
+  const eb = make(30), pl = make(0);
+  must(eb && eb.sig > 5 && Math.abs(eb.diffMin - 30) < 3, "1回おきの時刻のずれ"); must(pl && !C.DEEP.parityShift({ combined: { parity: pl } }), "惑星に時刻のずれを付けた");
+  must(O.periodMatch(1.03005, 2.0598094, 1.5 / 24) === 0.5 && O.periodMatch(2.00344, 4.0051873, 4 / 24) === 0.5 && !O.periodMatch(2.1, 4.0051873, 4 / 24), "食連星との周期の照合");
+  must(O.isEB("EA/DM") && O.isEB("HB") && !O.isEB("DSCT|GDOR|SXPHE") && !O.isEB("EP"), "食連星の型");
+  must(O.parseTessEB("<p>This TESS ID is not in the catalog</p>").found === false && O.parseTessEB("In catalog? x Last modification date 1 False None").found === false &&
+    O.parseTessEB("In catalog? x Last modification date 1 True 1545.826 0.0026 3.92518 0.0008 0.436 Feb. 26").P === 3.92518, "食連星カタログの読み取り");
+  console.log("自己点検OK: 食連星の時刻のずれ・光の漏れ込みの照合");
+}
 async function check() {
+  checkOffline();
   const p = new Pool("worker.js", 1, 1, 400e3);
   try {
     const url = "tess2018206045859-s0001-0000000388104525-0120-s_lc.fits", m = await p.run({ url }), P = m.summary.best.period;
