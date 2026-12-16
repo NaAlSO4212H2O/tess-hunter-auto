@@ -48,7 +48,7 @@ NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Acti
 「変光星（VSX未照会）」は、まだ登録の有無を調べていないものです。VSXに負担をかけないよう、1回の実行で100件まで、変化の大きいものから照会します。
 
 ## 変えられること
-- 動かす時間：Run workflow の画面で分を指定（300まで）。毎日の分は `.github/workflows/hunt.yml` の `'120'`
+- 動かす時間：Run workflow の画面で分を指定（300まで）。毎日の分は `.github/workflows/hunt.yml` の `'300'`
 - 止める：Actions →「星さがし」または「彗星さがし」→ 右上の「…」→ Disable workflow
 
 データ: SOHO/LASCO（ESA・NASA）、MAST（STScI）/ TESS SPOC、NASA Exoplanet Archive、ExoFOP、Gaia（ESA）、AAVSO VSX、SIMBAD（CDS）
