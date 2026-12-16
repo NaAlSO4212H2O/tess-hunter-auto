@@ -1,8 +1,12 @@
 name: 彗星さがし
 on:
   schedule:
-    - cron: "23,53 * * * *" # 30分おき（SOHOの決まりは15分に1回まで。GitHubの混み具合で遅れたり抜けたりする）
+    - cron: "19,49 * * * *" # 30分おき（SOHOの決まりは15分に1回まで。GitHubの混み具合で遅れたり抜けたりする）
   workflow_dispatch:
+    inputs:
+      times:
+        description: 30分おきに何回調べるか（1〜6）
+        default: "6"
 permissions:
   contents: write
   issues: write
@@ -12,7 +16,7 @@ concurrency:
 jobs:
   comet:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 190
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -24,26 +28,11 @@ jobs:
           path: .cache/comet
           key: comet-${{ github.run_id }}
           restore-keys: comet-
-      - name: 探索
-        env:
-          ISSUE_FILE: ${{ runner.temp }}/issue.md
-          PAGE_URL: https://naalso4212h2o.github.io/tess-hunter-auto/comet.html
-        run: node src/comet/run.js
-      - name: 結果を保存
-        if: ${{ !cancelled() }} # 片方のサーバーの取得に失敗しても、もう片方の結果は残す
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
-          git diff --cached --quiet && exit 0
-          git commit -m "彗星さがしの結果を更新"
-          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 10; done
-          exit 1
-      - name: 注意点のない新しい候補をIssueで知らせる
-        if: ${{ !cancelled() }}
+      - name: 探索（結果の保存と、新しい候補のお知らせを含む）
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_FILE: ${{ runner.temp }}/issue.md
-        run: |
-          [ -f "$ISSUE_FILE" ] || exit 0
-          gh issue create --title "彗星の候補（$(date -u '+%Y-%m-%d %H:%M') UT）" --body-file "$ISSUE_FILE"
+          PAGE_URL: https://naalso4212h2o.github.io/tess-hunter-auto/comet.html
+          # 定時の起動なら1回だけ。手動や見張りからの起動なら、30分おきに6回（約2時間半）続ける
+          TIMES: ${{ github.event_name == 'schedule' && '1' || inputs.times || '6' }}
+        run: bash src/comet/loop.sh

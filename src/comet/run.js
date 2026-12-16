@@ -102,6 +102,11 @@ async function main() {
     const t = Date.now(), r = Core.analyze(frames, times, SIZE, SIZE, { camera: cam, scale: 1, k: cfg.k });
     const maps = cam === "ccor2" ? use.map((n) => readJ(path.join(CACHE, n + ".json"), null)) : [];
     const native = (p) => (maps[p.f] ? { n: Fits.toNative(maps[p.f].map.map((v) => v / 1e7), p.x, p.y) } : {});
+    // CCOR-2: 元データの同じ画素（半径1.5画素）に、4枚以上かつ半分以上で居続けるものは、動く天体ではなく画素の傷
+    if (maps.length) for (const t of r.tracks) {
+      const q = t.pts.map((p) => native(p).n).filter(Boolean), stuck = Math.max(0, ...q.map((a) => q.filter((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1.5).length));
+      if (stuck >= 4 && stuck >= 0.5 * t.pts.length) { t.info.flags.push(`カメラの同じ画素に居続ける（${t.pts.length}枚中${stuck}枚）：画素の傷の可能性`); t.info.score *= 0.2; }
+    }
     const pack = (x) => ({ info: x.info, fit: x.fit, pts: x.pts.map((p) => ({ name: use[p.f], time: times[p.f], x: p.x, y: p.y, snr: p.snr, ...native(p) })) });
     const added = C.mergeCands(cam, r.tracks.map(pack), SIZE, r.stars.map(pack)); fresh.push(...added);
     console.log(`${cam}: ${use.length}枚を${((Date.now() - t) / 1000).toFixed(0)}秒で解析。並び ${r.tracks.length}、新しい候補 ${added.length}（注意点なし ${added.filter((c) => !c.info.flags.length).length}）`);
