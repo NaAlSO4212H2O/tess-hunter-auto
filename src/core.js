@@ -420,4 +420,4 @@ function buildPlanetPrompt(list) {
 // AIの精査に回すもの：「詳しく確認」のあとも★候補（★候補?を含む）のものだけ。要確認は回さない
 const forAI = (r) => r.cls.cls === "cand";
 
-module.exports = { buildPlanetPrompt, forAI, simbadErr, BLS, JUDGE, DEEP, fmt, sleep, samePer, loadPlanets, loadCtoi, vsxCheck, isStrong, isWave, isBlend, classify, enrich, useSignal, okSignal, isKnownSig, otherSignals, catalogReady: () => !!planetMap && !!ctoiMap };
+module.exports = { buildPlanetPrompt, forAI, simbadErr, BLS, JUDGE, DEEP, fmt, sleep, samePer, loadPlanets, loadCtoi, vsxCheck, isStrong, isWave, isBlend, classify, enrich, useSignal, okSignal, isKnownSig, otherSignals, planetsReady: () => !!planetMap, ctoiReady: () => !!ctoiMap };

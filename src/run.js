@@ -150,7 +150,9 @@ async function main() {
   const lcPool = new Pool("worker.js", Math.max(1, CPUS), 5, 400e3), deepPool = new Pool("deepworker.js", 4, 1, 20 * 60e3);
   try {
     await Promise.all([C.loadPlanets(), C.loadCtoi()]);
-    if (!C.catalogReady()) throw new Error("TOI・CTOIの一覧を取得できません。既知の惑星を候補と間違えるので、今回は中止します");
+    if (!C.planetsReady()) throw new Error("TOIと確認済み惑星の一覧を取得できません。既知の惑星を候補と間違えるので、今回は中止します");
+    // CTOI（ExoFOP）だけ取れないときは止めない。候補は「★候補?」になり、次の実行の recheck で照会し直す（10分ごとに取り直しもする）
+    if (!C.ctoiReady()) log("CTOIの一覧（ExoFOP）を取得できないので、候補は「★候補?」として進めます");
     await recheck();
     const max = num("SECTOR_MAX", 111 + Math.floor((Date.now() - Date.UTC(2026, 10, 26)) / (27 * 864e5)));
     // 前回、通信の失敗で調べられなかった星をやり直す
