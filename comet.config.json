@@ -1,7 +1,9 @@
 {
   "c3": true,
   "c2": true,
+  "ccor1": true,
   "hoursC3": 8,
   "hoursC2": 4,
+  "hoursCcor1": 8,
   "k": 4.0
 }

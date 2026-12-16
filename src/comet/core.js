@@ -9,6 +9,7 @@
   const CAM = {
     c2: { starDrift: 12.6, vMin: 4, vMax: 160, rIn: 200, rOut: 730 },
     c3: { starDrift: 2.7, vMin: 1.5, vMax: 45, rIn: 85, rOut: 730 },
+    ccor1: { starDrift: 3.6, vMin: 2, vMax: 64, rIn: 105, rOut: 480 }, // GOES-19。太陽を中心に1024×1024で切り出した画像（2026-12-15の40枚で恒星の動きを実測: 右へ毎時3.6、下へ0.6画素）
   };
 
   // フレーム i の「背景」= 時間が離れた（gap 以上）フレームの中央値。恒星の動きの分だけ横にずらす
@@ -279,7 +280,7 @@
   // v1.4: 太陽へ落ちていく彗星は加速する。C2では直線・一定の速さからのずれがすぐ大きくなり、途中で切れたり捨てられたりしていた。
   // 直線より明らかに合い、しかも加速が「太陽向き」で「太陽の重力で説明できる大きさ」のときだけ、加速つきの当てはめを使う
   const SUN_GM = 5.04;                    // 太陽の重力 GM［太陽半径^3/時^2］
-  const RSUN = { c2: 80.7, c3: 17.1 };    // 太陽半径1つ分の画素数（1024画像）
+  const RSUN = { c2: 80.7, c3: 17.1, ccor1: 24.5 };    // 太陽半径1つ分の画素数（1024画像）
   function posAt(fit, time) {
     const t = (time - fit.t0) / 3600e3, q = fit.quad;
     return q ? { x: q.x0 + q.vx * t + 0.5 * q.ax * t * t, y: q.y0 + q.vy * t + 0.5 * q.ay * t * t } : { x: fit.x0 + fit.vx * t, y: fit.y0 + fit.vy * t };

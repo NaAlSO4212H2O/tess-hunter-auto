@@ -23,7 +23,7 @@
 
   const DEFAULTS = {
     instrument: "C2",
-    starDrift: { C2: 12.6, C3: 2.7 }, // 恒星の動き（画素/時、左→右）
+    starDrift: { C2: 12.6, C3: 2.7, CCOR1: 3.6 }, // 恒星の動き（画素/時、左→右）
     longTrack: 10,       // これ以上続けて写ったものは、急変や抜けを回数でなく割合で見る
     maxJumpRate: 0.1, maxBlankRate: 0.15,
     minFrames: 5,        // 恒星と宇宙線を除いたあとに必要な枚数
@@ -176,7 +176,7 @@
     const o = { ...DEFAULTS, ...(options || {}) };
     const scale = o.scale || 1, fit = o.fit || ((d) => fitLine(d).at);
     const drift = o.starDrift[o.instrument] * scale;
-    if (!Number.isFinite(drift)) throw new Error("instrument は C2 か C3: " + o.instrument);
+    if (!Number.isFinite(drift)) throw new Error("instrument は C2・C3・CCOR1: " + o.instrument);
     const dets = candidate.detections.map((d) => ({ ...d, flag: "ok" })).sort((a, b) => a.t - b.t);
     if (dets.length < 2) throw new Error("detections は2点以上必要");
     frames = (frames || []).slice().sort((a, b) => a.t - b.t);

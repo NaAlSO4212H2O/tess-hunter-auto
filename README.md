@@ -2,13 +2,14 @@
 
 2つの探索をGitHub Actionsで自動で動かします。結果は公開ページで見られます。
 
-- **惑星さがし（TESS）**：毎日1回（`index.html`）
-- **彗星さがし（SOHO）**：30分おき（`comet.html`）
+- **惑星さがし（TESS）**：6時間おきに、1回最大5時間（`index.html`）
+- **彗星さがし（SOHO・GOES-19）**：30分おき（`comet.html`）
 
-## 彗星さがし（SOHO）
-SOHO衛星のLASCO画像から動く点を探します。計算は、Chrome拡張 SOHO Comet Hunter v1.7 と同じプログラムです（`src/comet/`）。
+## 彗星さがし（SOHO・GOES-19）
+SOHO衛星のLASCO画像と、GOES-19衛星のCCOR-1画像（NOAA、15分ごと）から動く点を探します。計算は、Chrome拡張 SOHO Comet Hunter v1.7 と同じプログラムです（`src/comet/`）。
 
-- 使うカメラは `comet.config.json` で選ぶ（`true` でオン。今は C3・C2 の両方がオン）
+- 使うカメラは `comet.config.json` で選ぶ（`true` でオン。今は C3・C2・CCOR-1 がオン）
+- CCOR-1の位置は、NOAAの配信JPEG（1204×1205、北が上）での画素。報告フォームが元データ（2048×1920）の位置を求めるときは、元データの画像で測り直す
 - 注意点のない新しい候補が見つかると、Issue を作って知らせる（GitHubの通知設定に応じて、メールやアプリに届く）
 - 注意点のない候補は、毎朝AIが画像と数値を見て精査し、結果を `data/comet/ai/` に書く
 - **報告は自動ではしない。** 元画像と Sungrazer の「最近の報告」を確かめ、自分で報告する
@@ -26,7 +27,7 @@ NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Acti
 1. このリポジトリを公開（Public）にする
 2. Settings → Actions → General → Workflow permissions を「Read and write permissions」にする
 3. Settings → Pages → Branch を `main`・`/ (root)` にする（候補を見るページができる）
-4. Actions →「星さがし」→ Run workflow で1回目を動かす。あとは日本時間の午前3時17分ごろに毎日自動で動く（遅れることがある）。「彗星さがし」は30分おきに動く
+4. Actions →「星さがし」→ Run workflow で1回目を動かす。あとは日本時間の3・9・15・21時37分ごろに自動で動く（遅れることがある）。「彗星さがし」は30分おきに動く
 
 ## 何をしているか
 1. 新しいセクターから順に、すべての星の減光と変光を探す。途中で終わっても、次の日に続きから進む
@@ -51,4 +52,4 @@ NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Acti
 - 動かす時間：Run workflow の画面で分を指定（300まで）。毎日の分は `.github/workflows/hunt.yml` の `'300'`
 - 止める：Actions →「星さがし」または「彗星さがし」→ 右上の「…」→ Disable workflow
 
-データ: SOHO/LASCO（ESA・NASA）、MAST（STScI）/ TESS SPOC、NASA Exoplanet Archive、ExoFOP、Gaia（ESA）、AAVSO VSX、SIMBAD（CDS）
+データ: SOHO/LASCO（ESA・NASA）、GOES-19/CCOR-1（NOAA）、MAST（STScI）/ TESS SPOC、NASA Exoplanet Archive、ExoFOP、Gaia（ESA）、AAVSO VSX、SIMBAD（CDS）
