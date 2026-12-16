@@ -3,7 +3,7 @@
 2つの探索をGitHub Actionsで自動で動かします。結果は公開ページで見られます。
 
 - **惑星さがし（TESS・K2）**：6時間おきに、1回最大5時間（`index.html`）
-- **彗星さがし（SOHO・GOES-19・SOLAR-1）**：30分おき（`comet.html`）
+- **彗星さがし（SOHO・GOES-19・SOLAR-1）**：30分おき（`comet.html`）。GitHubの定時起動が動かないときに備え、手動や見張りで起動すると、30分おきに6回（約2時間半）続けて調べる
 
 ## 彗星さがし（SOHO・GOES-19・SOLAR-1）
 SOHO衛星のLASCO画像と、GOES-19衛星のCCOR-1画像とSOLAR-1衛星のCCOR-2画像（NOAA、どちらも15分ごと）から動く点を探します。計算は、Chrome拡張 SOHO Comet Hunter v1.7 と同じプログラムです（`src/comet/`）。
@@ -29,7 +29,7 @@ NASAのTESS衛星の公開データ（2分間隔の光度曲線）をGitHub Acti
 1. このリポジトリを公開（Public）にする
 2. Settings → Actions → General → Workflow permissions を「Read and write permissions」にする
 3. Settings → Pages → Branch を `main`・`/ (root)` にする（候補を見るページができる）
-4. Actions →「星さがし」→ Run workflow で1回目を動かす。あとは日本時間の3・9・15・21時37分ごろに自動で動く（遅れることがある）。「彗星さがし」は30分おきに動く
+4. Actions →「星さがし」→ Run workflow で1回目を動かす。あとは日本時間の3・9・15・21時34分ごろに自動で動く（遅れることがある）。「彗星さがし」は30分おきに動く
 
 ## 何をしているか
 1. 新しいセクターから順に、すべての星の減光と変光を探す。途中で終わっても、次の日に続きから進む
