@@ -119,20 +119,23 @@ async function main() {
   }
   // 注意点のない候補はずっと残す。注意点のあるものは14日で消す
   C.set(C.get().filter((c) => !c.info.flags.length || c.foundAt > now - 14 * 24 * H));
+  // お知らせする候補。CCOR-2は短い偽物が多いので、cfg.notifyCcor2 枚以上続いたときに1回だけ知らせる（told: 知らせた時刻）
+  const need = cfg.notifyCcor2 || 6, good = fresh.filter((c) => !c.info.flags.length && c.cam !== "ccor2")
+    .concat(C.get().filter((c) => c.cam === "ccor2" && !c.info.flags.length && !c.told && c.pts.length >= need && c.pts[c.pts.length - 1].time > now - 12 * H));
+  if (process.env.ISSUE_FILE) for (const c of good) if (c.cam === "ccor2") c.told = now;
   // 保存するのは、注意点のない候補が変わったときか、前回から約3時間たったとき（注意点ありの細かな変化で、保存の履歴が増え続けないように）
   const key = (l) => JSON.stringify(l.filter((c) => !c.info.flags.length).map((c) => [c.id, c.pts.length]));
-  if (key(C.get()) !== before || !(now - status.lastOk < 2.7 * H)) {
+  if (good.length || key(C.get()) !== before || !(now - status.lastOk < 2.7 * H)) {
     writeJ(path.join(DATA, "cands.json"), C.get());
     writeJ(path.join(DATA, "status.json"), { lastOk: now, images: nFr, cams, total: C.get().length });
   }
   for (const f of fs.existsSync(CACHE) ? fs.readdirSync(CACHE) : []) { const p = C.parseName(f); if (p && p.time < now - 26 * H) for (const g of [f, f + ".json"]) fs.rmSync(path.join(CACHE, g), { force: true }); }
-  const good = fresh.filter((c) => !c.info.flags.length);
   if (good.length && process.env.ISSUE_FILE) {
     const page = process.env.PAGE_URL ? `\n\n[画像つきの一覧](${process.env.PAGE_URL})` : "";
     fs.writeFileSync(process.env.ISSUE_FILE, `自動で見つけた、注意点のない動く点です。**彗星と確かめられたものではありません。** 元画像で確かめ、[最近の報告](https://sungrazer.nrl.navy.mil/reports)に同じものがないか見てから、自分で報告してください。\n\n` +
       good.map((c) => `### ${C.CAMNAME[c.cam]} ${C.utcStr(c.pts[0].time)} UT から ${c.pts.length}枚\n毎時 ${C.fmt(c.info.speed)} 画素、${C.dirText(c)}、自動判定: ${c.info.vet ? c.info.vet.label : "—"}\n\n\`\`\`\n${C.reportText(c)}\n\`\`\``).join("\n\n") + page);
   }
-  const txt = `新しい画像 ${got} 枚、解析に使った画像 ${nFr} 枚、新しい候補 ${fresh.length} 件（注意点なし ${good.length} 件）`;
+  const txt = `新しい画像 ${got} 枚、解析に使った画像 ${nFr} 枚、新しい候補 ${fresh.length} 件（注意点なし ${fresh.filter((c) => !c.info.flags.length).length} 件）、お知らせ ${good.length} 件`;
   if (errs.length) process.exitCode = 1;
   console.log(txt); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + "\n");
 }
