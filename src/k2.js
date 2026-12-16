@@ -40,7 +40,7 @@ function k2Flags(r) {
   if (P < 3 && Math.abs(P - n * THRUST) < 0.01 && r.vet.depth < 0.005) out.push(`周期が姿勢を直す噴射の間隔（5.9時間）の${n}倍：装置の影響の可能性`);
   // 同じ深さなら4σ以上で見えるはずの精度があるのに、見えないとき
   if (!o || (o.depth < 0.25 * r.vet.depth && Math.abs(o.depth / o.snr) < 0.25 * r.vet.depth)) out.push(`もう一方の光度曲線では減光がはっきりしない（深さ ${C.fmt(o && o.depth * 1e6, 0)} ppm、S/N ${C.fmt(o && o.snr, 1)}）`);
-  if (r.vet.mes < 10) out.push(`信号が弱い（MES ${C.fmt(r.vet.mes, 1)}。K2では10以上を★候補とする）`); // 8のままだと、★候補が約700星に1件出て多すぎた
+  if (r.vet.mes < 10 && !r.siblingOf) out.push(`信号が弱い（MES ${C.fmt(r.vet.mes, 1)}。K2では10以上を★候補とする）`); // 8のままだと、★候補が約700星に1件出て多すぎた。既知の惑星がある星の別の信号は、本物の見込みが高いので8のまま
   const need = 2 * r.vet.depth, sus = r.near.filter((x) => Number.isFinite(x.tmag) && 10 ** (-0.4 * (x.tmag - r.tmag)) > need);
   if (sus.length) out.push(`12″以内に、明るさが半分になる食で減光を説明できる別の星がある（TIC ${sus[0].id}、${C.fmt(sus[0].sep, 0)}″、${C.fmt(sus[0].tmag, 1)}等）`);
   return out;
