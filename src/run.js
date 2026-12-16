@@ -2,7 +2,7 @@
 //   node src/run.js            … 環境変数 MINUTES（既定120）分だけ進める
 //   node src/run.js --check    … 既知の惑星 WASP-119 b を見つけられるかの自己点検だけ
 const fs = require("fs"), path = require("path"), os = require("os");
-const C = require("./core.js"), { Pool } = require("./pool.js"), NET = require("../engine/net.js");
+const C = require("./core.js"), K2 = require("./k2.js"), { Pool } = require("./pool.js"), NET = require("../engine/net.js");
 const DATA = process.env.DATA_DIR || path.join(__dirname, "..", "data");
 const num = (k, d) => (Number.isFinite(parseFloat(process.env[k])) ? parseFloat(process.env[k]) : d);
 const START = Date.now(), END = START + num("MINUTES", 120) * 60e3, CHUNK = num("CHUNK", 1500), MAX_STARS = num("MAX_STARS", Infinity);
@@ -17,7 +17,7 @@ const log = (...a) => console.log(`[${((Date.now() - START) / 60e3).toFixed(1)}�
 const state = readJ(file("state.json"), { sectors: {}, failed: [], runs: [] });
 const seen = readJ(file("checked.json"), {});   // 詳しく確認した信号: TIC -> [{P, label, sector}]。別のセクターで同じ信号が出ても、やり直さない
 let index = readJ(file("index.json"), []);      // 画面用の一覧
-const tally = { stars: 0, failed: 0, cand: 0, deep: 0, blend: 0, rev: 0, varnew: 0, bytes: 0 };
+const tally = { stars: 0, k2: 0, failed: 0, cand: 0, deep: 0, blend: 0, rev: 0, varnew: 0, bytes: 0 };
 let vsxLeft = VSX_MAX;
 
 async function getText(url) {
@@ -105,6 +105,32 @@ async function runChunk(sector, items, lcPool, deepPool) {
   for (const r of rows) if (r.cls.cls === "varnew" && !r.vsx) r.cls = { label: "変光星（VSX未照会）", cls: "varq" };
   return { rows, failed };
 }
+// ---- K2 ---- TESSで調べるものが残っていないときだけ、残り時間で進める。新しいセクターが公開されると、次の実行ではTESSが先になる
+async function runK2() {
+  state.k2 = state.k2 || {};
+  const pool = new Pool("k2worker.js", Math.max(1, CPUS), 3, 400e3), N = num("K2_CHUNK", 400);
+  try {
+    for (const c of K2.CAMPAIGNS) {
+      const id = K2.name(c), st = state.k2[id] || (state.k2[id] = { done: 0, none: 0, last: "" });
+      while (!st.finished && Date.now() < END && tally.stars + tally.k2 < MAX_STARS) {
+        const { keys, more } = await K2.page(c, st.last, N), rows = []; let bad = 0, none = 0, lost = 0;
+        const items = keys.map((k) => K2.item(k, c)).filter(Boolean);
+        await Promise.all(items.map(async (it) => {
+          let msg;
+          try { msg = await pool.run({ ev: it.ev, pdc: it.pdc }); }
+          catch (e) { if (/HTTP 404|有効なデータ点が少なすぎ|reading 'best'/.test(e.message)) none++; else { bad++; console.warn("K2", it.epic, e.message); } return; }
+          tally.k2++; tally.bytes += msg.bytes;
+          try { const r = await K2.judge(it, c, msg); if (r) rows.push(r); } catch (e) { lost++; console.warn("K2の判定に失敗", it.epic, e.message); }
+        }));
+        if (bad + lost > items.length / 2) throw new Error(`K2の失敗が多いので中止（${bad + lost}/${items.length}）`); // 進めずに終わり、次の実行でこの続きから
+        st.done += items.length - none; st.none += none; st.failed = (st.failed || 0) + bad + lost; tally.failed += bad + lost; if (keys.length) st.last = keys[keys.length - 1];
+        if (!more) st.finished = true;
+        save(id, rows); log(`${id}: ${st.done}星（補正データなし ${st.none}、失敗 ${st.failed}）、★候補 計${tally.cand}`);
+      }
+      if (Date.now() >= END || tally.stars + tally.k2 >= MAX_STARS) break;
+    }
+  } finally { await pool.close(); }
+}
 // ★候補を、AIの精査待ちに入れる（data/ai/queue/）。結果は data/ai/result/ に入る
 function queueAI(r) {
   const id = `${sec4(r.sector)}-${r.tic}`, q = file("ai", "queue", id + ".md"), done = fs.existsSync(file("ai", "result", id + ".json"));
@@ -122,7 +148,7 @@ function save(sector, rows) {
   if (full.length) {
     const cf = file("cand", sec4(sector) + ".json"), keys = new Set(full.map((r) => r.tic));
     writeJ(cf, [...readJ(cf, []).filter((r) => !keys.has(r.tic)), ...full]);
-    index = [...index.filter((x) => !(x.sector === sector && keys.has(x.tic))), ...full.map((r) => ({ tic: r.tic, sector, cls: r.cls.cls, label: r.cls.label, tmag: r.tmag, period: r.best.period, depth: r.vet.depth,
+    index = [...index.filter((x) => !(x.sector === sector && keys.has(x.tic))), ...full.map((r) => ({ tic: r.tic, ...(r.epic ? { epic: r.epic } : {}), sector, cls: r.cls.cls, label: r.cls.label, tmag: r.tmag, period: r.best.period, depth: r.vet.depth,
       rp: r.rp, mes: r.vet.mes, n: r.vet.nTransits, nSec: r.deep ? r.deep.sectors.length : 0, snrAll: r.deep && r.deep.combined ? r.deep.combined.snr : null, sib: !!r.siblingOf, flags: r.vet.flags, at: r.at, ai: queueAI(r) }))];
   }
   for (const r of rows) { if (r.cls.cls === "cand") tally.cand++; if (r.cls.cls === "rev") tally.rev++; if (r.cls.cls === "varnew") tally.varnew++; }
@@ -137,7 +163,7 @@ async function recheck() {
   const list = index.filter((x) => /\?$/.test(x.label)).slice(0, 30);
   for (const x of list) {
     const f = file("cand", sec4(x.sector) + ".json"), all = readJ(f, []), r = all.find((q) => q.tic === x.tic);
-    if (!r || !r.deep) continue;
+    if (!r || !(r.deep || r.mission === "K2")) continue;
     await C.enrich(r);
     Object.assign(x, { cls: r.cls.cls, label: r.cls.label, flags: r.vet.flags, ai: queueAI(r) });
     for (const q of seen[r.tic] || []) if (C.samePer(q.P, r.best.period)) q.label = r.cls.label;
@@ -174,11 +200,12 @@ async function main() {
         log(`セクター${s}: ${st.done}/${st.total}（${(items.length / (Date.now() - t) * 1000).toFixed(1)}星/秒、★候補 計${tally.cand}、混入 計${tally.blend}、失敗 計${tally.failed}）`);
       }
     }
+    if (Date.now() < END - 5 * 60e3 && tally.stars < MAX_STARS && !process.env.NO_K2) { await Promise.all([lcPool.close(), deepPool.close()]); await runK2(); }
   } finally {
     await Promise.all([lcPool.close(), deepPool.close()]);
     state.runs = [...state.runs, { at: new Date(START).toISOString(), minutes: +((Date.now() - START) / 60e3).toFixed(1), ...tally }].slice(-60);
     writeJ(file("state.json"), state, 1);
-    const txt = `調べた星 ${tally.stars}、★候補 ${tally.cand}、要確認 ${tally.rev}、詳しく確認 ${tally.deep}（別の星の混入 ${tally.blend}）、未登録の変光星 ${tally.varnew}、失敗 ${tally.failed}、通信量 ${(tally.bytes / 1e9).toFixed(1)} GB`;
+    const txt = `調べた星 ${tally.stars}${tally.k2 ? `＋K2 ${tally.k2}` : ""}、★候補 ${tally.cand}、要確認 ${tally.rev}、詳しく確認 ${tally.deep}（別の星の混入 ${tally.blend}）、未登録の変光星 ${tally.varnew}、失敗 ${tally.failed}、通信量 ${(tally.bytes / 1e9).toFixed(1)} GB`;
     const se = Object.entries(C.simbadErr); if (se.length) log("SIMBADの失敗:", se.map((x) => x.join(" ")).join(" / "));
     log(txt); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, txt + "\n");
   }

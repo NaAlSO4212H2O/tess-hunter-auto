@@ -32,11 +32,12 @@ function loadPlanets() {
   return planetP || (planetP = (async () => {
     try {
       const get = async (q) => { const res = await fetchT(TAP + encodeURIComponent(q), 90000); if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); };
-      const [toi, pl] = await Promise.all([get("select toi,tid,pl_orbper,tfopwg_disp from toi"), get("select tic_id,pl_name,pl_orbper from pscomppars")]);
-      if (!(toi.length > 5000 && pl.length > 4000)) throw new Error("一覧が短すぎる");
+      const [toi, pl, k2] = await Promise.all([get("select toi,tid,pl_orbper,tfopwg_disp from toi"), get("select tic_id,pl_name,pl_orbper from pscomppars"), get("select distinct tic_id,epic_candname,pl_orbper,disposition from k2pandc where tic_id is not null and disposition<>'CONFIRMED'")]);
+      if (!(toi.length > 5000 && pl.length > 4000 && k2.length > 500)) throw new Error("一覧が短すぎる");
       const map = new Map(), put = (tic, x) => { if (!map.has(tic)) map.set(tic, []); map.get(tic).push(x); };
       for (const r of toi) put(String(r.tid), { name: `TOI-${r.toi}`, P: r.pl_orbper, disp: r.tfopwg_disp });
       for (const r of pl) { const m = /(\d+)/.exec(r.tic_id || ""); if (m) put(String(+m[1]), { name: r.pl_name, P: r.pl_orbper, disp: "確認済み惑星" }); }
+      for (const r of k2) { const m = /(\d+)/.exec(r.tic_id || ""); if (m) put(String(+m[1]), { name: r.epic_candname || "K2の候補", P: r.pl_orbper, disp: { CANDIDATE: "K2の候補", "FALSE POSITIVE": "FP", REFUTED: "FP" }[r.disposition] || r.disposition }); } // K2で見つかった候補と誤検出
       planetMap = map; planetAt = Date.now();
     } catch (e) { if (runCtl && runCtl.signal.aborted) return; planetErrAt = Date.now(); console.warn("惑星の一覧", e); }
   })().finally(() => { planetP = null; }));
@@ -341,6 +342,16 @@ const otherSignals = (r) => (r.signals || []).filter((x) => x.idx !== r.sigIdx &
 
 // ---------- AI精査用の文章（拡張機能と同じ） ----------
 function ppm(x) { return x == null || !isFinite(x) ? "欠" : Math.round((x - 1) * 1e6); }
+// K2の候補だけに付ける説明
+function k2Lines(r) {
+  if (r.mission !== "K2") return [];
+  const o = (r.signals.find((x) => x.idx === r.sigIdx) || {}), q = o.other;
+  return [`- **この候補はTESSではなくK2（ケプラー衛星）の観測**: EPIC ${r.epic}、キャンペーン ${String(r.sector).slice(3)}、30分間隔・約80日。下の「T0 BTJD」「10分ビン」「1画素21秒角」は、K2では「BKJD（BJD−2454833）」「30分」「1画素4秒角」と読み替える。30分の1点を3点に分けて探索したので、SNRは実際より約1.7倍大きく出る（MESは補正ずみ）`,
+    `- 使った光度曲線: ${o.src}。もう一方の光度曲線での同じ時刻の減光: 深さ ${fmt(q && q.depth * 1e6, 0)} ppm、S/N ${fmt(q && q.snr, 1)}、${q ? q.n : "—"}回`,
+    `- 光度曲線のファイル: EVEREST ${r.url} ／ PDCSAP ${r.pdc}（engine/k2worker.js で読める。ほかのキャンペーンやTESSでも観測されていないか確かめるとよい）`,
+    `- 12″以内の星（TIC）: ${r.near.length ? r.near.map((x) => `TIC ${x.id}（${fmt(x.sep, 0)}″、${fmt(x.tmag, 1)}等）`).join("、") : "なし"}`,
+    `- K2で多い偽物: 姿勢を直す噴射（約5.9時間おき）の影響、星が画素の上を動くことによる段差、開口（十数秒角）に入った別の食連星`];
+}
 function starBlock(r, i) {
   const b = r.best, v = r.vet, c = v.centroid, s = v.shape || {};
   const pt = (v.perTransit && v.perTransit.list || []).map((x) => `${x.epoch}:${Math.round(x.depth * 1e6)}`).join(", ");
@@ -348,6 +359,7 @@ function starBlock(r, i) {
   const zoom = (v.foldZoom || []).map((p) => `${fmt(p.x * b.period * 24, 2)}h:${ppm(p.v)}`).join(" ");
   return [
     `### 候補${i + 1}: TIC ${r.tic}（セクター${r.sector}、自動判定: ${r.cls.label}）`,
+    ...k2Lines(r),
     `- 位置: RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}°（J2000）`,
     `- 恒星: TESS等級 ${fmt(r.tmag, 2)}, 有効温度 ${fmt(r.teff, 0)} K, 半径 ${fmt(r.rStar, 2)} 太陽半径, logg ${fmt(r.logg, 2)}, CROWDSAP ${fmt(r.crowd, 3)}`,
     `- Gaia: ${gaiaText(r.gaia)}`,
