@@ -138,6 +138,17 @@ function queueAI(r) {
   else if (!C.forAI(r) && !done && fs.existsSync(q)) fs.unlinkSync(q); // 照会し直して★候補ではなくなった
   return C.forAI(r) || done ? id : null;
 }
+// AIの精査で、系外惑星ではない（食連星・変光星・混入・雑音など）とされたもの。一覧から外す（data/cand/ と精査の結果は残す）
+function notPlanetByAI(x) {
+  if (!x.ai) return false;
+  const q = readJ(file("ai", "result", x.ai + ".json"), null);
+  return !!(q && q.verdict && !/有望な惑星候補|判断できない/.test(q.verdict));
+}
+function dropNotPlanet() {
+  const out = index.filter(notPlanetByAI);
+  if (out.length) { index = index.filter((x) => !out.includes(x)); log(`AIの精査で惑星ではないとされた ${out.length} 件を一覧から外しました`); }
+  return out.length;
+}
 function save(sector, rows) {
   const f = file("all", sec4(sector) + ".csv");
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -150,6 +161,7 @@ function save(sector, rows) {
     writeJ(cf, [...readJ(cf, []).filter((r) => !keys.has(r.tic)), ...full]);
     index = [...index.filter((x) => !(x.sector === sector && keys.has(x.tic))), ...full.map((r) => ({ tic: r.tic, ...(r.epic ? { epic: r.epic } : {}), sector, cls: r.cls.cls, label: r.cls.label, tmag: r.tmag, period: r.best.period, depth: r.vet.depth,
       rp: r.rp, mes: r.vet.mes, n: r.vet.nTransits, nSec: r.deep ? r.deep.sectors.length : 0, snrAll: r.deep && r.deep.combined ? r.deep.combined.snr : null, sib: !!r.siblingOf, flags: r.vet.flags, at: r.at, ai: queueAI(r) }))];
+    dropNotPlanet(); // 調べ直したものに、もう精査の結果があるとき
   }
   for (const r of rows) { if (r.cls.cls === "cand") tally.cand++; if (r.cls.cls === "rev") tally.rev++; if (r.cls.cls === "varnew") tally.varnew++; }
   writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); writeJ(file("state.json"), state, 1);
@@ -170,7 +182,8 @@ async function recheck() {
     if (r.cls.cls !== "cand" && r.cls.cls !== "rev") index = index.filter((q) => q !== x); // 食連星・既知などとわかった
     writeJ(f, all); log(`照会し直し TIC ${r.tic}: ${r.cls.label}`);
   }
-  if (list.length) { writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); }
+  const dropped = dropNotPlanet(); // 毎朝のAIの精査の結果を一覧に反映する
+  if (list.length || dropped) { writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); }
 }
 async function main() {
   const lcPool = new Pool("worker.js", Math.max(1, CPUS), 5, 400e3), deepPool = new Pool("deepworker.js", 4, 1, 20 * 60e3);
