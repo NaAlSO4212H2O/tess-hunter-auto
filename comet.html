@@ -34,23 +34,27 @@ const ut=(t)=>{const d=new Date(t);return `${d.getUTCFullYear()}-${p2(d.getUTCMo
 const RAW="https://raw.githubusercontent.com/NaAlSO4212H2O/tess-hunter-auto/main/",LIVE=location.hostname.endsWith(".github.io");
 const getF=async(u)=>{if(LIVE)try{const r=await fetch(RAW+u,{cache:"no-cache"});if(r.ok||r.status===404)return r}catch(e){}return fetch(u,{cache:"no-cache"})};
 const getJ=async(u)=>{const r=await getF(u);if(r.status===404)return null;if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
-let cands=[];
+let cands=[],hid=[];const ai=new Map();
+// AIの精査で「彗星ではない」とされたもの（恒星・惑星・宇宙線・コロナの構造など）は一覧に出さない。「判断できない」と精査待ち、読めなかったものは残す。
+// 精査のあとに検出が増えた候補は、判定が変わりうるので残す。精査に回るのは画像を作った候補だけなので、その分だけ読む
+const loadAI=async(c)=>{if(!c.imgN)return;try{const q=await getJ(`data/comet/ai/${encodeURIComponent(c.id)}.json`);if(q)ai.set(c.id,q)}catch(e){}};
+const notComet=(c)=>{const q=ai.get(c.id);return !!(q&&q.verdict&&!/彗星|判断できない/.test(q.verdict)&&!(q.n<c.pts.length))};
 const CN={c2:"LASCO C2",c3:"LASCO C3",ccor1:"GOES-19 CCOR-1",ccor2:"SOLAR-1 CCOR-2"},IMG={ccor1:"1204x1205（NOAAの配信JPEG。北が上）",ccor2:"2048x1920（NOAAの元データ）"};
 const pos=(c)=>[`カメラ: ${CN[c.cam]}　画像: ${IMG[c.cam]||"1024x1024"}　原点(0,0): 左上　時刻: UT`,...c.pts.map((p)=>`${ut(p.time).replace(/-/g,"").replace(":","")}: ${Math.round(p.n?p.n[0]:p.x+(c.cam==="ccor1"?84:0))}, ${Math.round(p.n?p.n[1]:p.y+(c.cam==="ccor1"?86:0))}`)].join("\n");
 const shown=()=>cands.filter((c)=>!$("f").value||!c.info.flags.length).sort((a,b)=>$("s").value==="new"?b.pts[b.pts.length-1].time-a.pts[a.pts.length-1].time:b.info.score-a.info.score);
 function copyBtn(label,text){const b=el("button",label);b.onclick=async()=>{try{await navigator.clipboard.writeText(text);b.textContent="コピーしました"}catch(e){b.textContent="コピーできませんでした"}setTimeout(()=>b.textContent=label,2500)};return b}
-function render(){const L=shown(),box=$("l");box.replaceChildren();$("n").textContent=`${L.length}件${L.length>60?"（上から60件を表示）":""}`;$("dl").disabled=!L.length;
+function render(){const h=hid.filter((c)=>!$("f").value||!c.info.flags.length).length,L=shown(),box=$("l");box.replaceChildren();$("n").textContent=`${L.length}件${L.length>60?"（上から60件を表示）":""}${h?`。ほかに、AIが彗星ではないと判定した${h}件を非表示`:""}`;$("dl").disabled=!L.length;
  for(const c of L.slice(0,60)){const a=el("article"),i=c.info,q=c.pts[c.pts.length-1];a.append(el("h3",`${CN[c.cam]}　${ut(c.pts[0].time)} 〜 ${ut(q.time).slice(11)} UT　${c.pts.length}枚`));
   a.append(el("p",`毎時 ${fmt(i.speed)} 画素・${i.towardSun?"太陽に近づく":"太陽から離れる"}${i.accel?"（加速）":""} / 平均S/N ${fmt(i.meanSnr)} / 自動判定: ${i.vet?i.vet.label+(i.vet.reasons.length?"（"+i.vet.reasons.join("、")+"）":""):"—"}\n注意点: ${i.flags.length?i.flags.join("、"):"なし"}`,"pre"));
   if(c.imgN){const g=el("img");g.loading="lazy";g.alt=`${ut(c.pts[0].time)} UT からの候補の切り抜き`;g.src=`${LIVE?RAW:""}data/comet/img/${encodeURIComponent(c.id)}.webp?n=${c.imgN}`;a.append(g)}
-  if(!i.flags.length){const A=el("div");A.append(el("p","AIの精査: 待っています（毎朝まとめて調べます）","sub"));a.append(A);getJ(`data/comet/ai/${encodeURIComponent(c.id)}.json`).then((q)=>{if(!q)return;
+  if(!i.flags.length){const A=el("div");A.append(el("p","AIの精査: 待っています（毎朝まとめて調べます）","sub"));a.append(A);const q=ai.get(c.id);if(q){
    const U=el("p",null,"links");for(const u of q.sources||[])if(/^https:\/\//.test(u)){const k=el("a",new URL(u).hostname);k.href=u;k.target="_blank";k.rel="noopener";U.append(k)}
-   A.replaceChildren(el("p",`AIの精査: ${q.verdict}（確信度 ${q.confidence}）\n${q.reason||""}${q.next?"\n次にやること: "+q.next:""}`,"pre"),U)}).catch(()=>{})}
+   A.replaceChildren(el("p",`AIの精査: ${q.verdict}（確信度 ${q.confidence}）\n${q.reason||""}${q.next?"\n次にやること: "+q.next:""}`,"pre"),U)}}
   const r=el("div",null,"row");r.append(copyBtn("報告用の位置をコピー",pos(c)));if(c.ai)r.append(copyBtn("AI精査用の文章をコピー",c.ai));a.append(r);
   const d=el("details");d.append(el("summary","位置の一覧"),el("pre",pos(c)));a.append(d);box.append(a)}
- if(!L.length)box.append(el("p","まだありません"))}
+ if(!L.length)box.append(el("p",h?"いま表示できる候補はありません（見つかったものは、AIの精査で彗星ではないと判定されました）":"まだありません"))}
 $("f").onchange=$("s").onchange=render;
 $("dl").onclick=()=>{const a=el("a"),u=URL.createObjectURL(new Blob([JSON.stringify({app:"soho-comet-hunter",at:Date.now(),cands:shown()})],{type:"application/json"}));a.href=u;a.download="soho_comet_cloud.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4)};
-(async()=>{try{const [c,s]=await Promise.all([getJ("data/comet/cands.json"),getJ("data/comet/status.json")]);cands=c||[];$("prog").textContent=s?`最後の記録 ${new Date(s.lastOk).toLocaleString("ja-JP")}：${s.cams.map((x)=>x.toUpperCase()).join("・")} の画像 ${s.images} 枚を解析\n注意点のない候補 ${cands.filter((x)=>!x.info.flags.length).length} 件 / 全部で ${cands.length} 件`:"まだ結果がありません（最初の実行が終わると表示されます）";render()}
+(async()=>{try{const [c,s]=await Promise.all([getJ("data/comet/cands.json"),getJ("data/comet/status.json")]);const all=c||[];await Promise.all(all.map(loadAI));hid=all.filter(notComet);cands=all.filter((x)=>!notComet(x));$("prog").textContent=s?`最後の記録 ${new Date(s.lastOk).toLocaleString("ja-JP")}：${s.cams.map((x)=>x.toUpperCase()).join("・")} の画像 ${s.images} 枚を解析\n注意点のない候補 ${cands.filter((x)=>!x.info.flags.length).length} 件 / 全部で ${cands.length} 件（AIが彗星ではないと判定した ${hid.length} 件を除く）`:"まだ結果がありません（最初の実行が終わると表示されます）";render()}
  catch(e){$("prog").textContent="読み込めませんでした: "+e.message}})();
 </script></body></html>
