@@ -766,9 +766,9 @@
    "finished": true
   },
   "K2C6": {
-   "done": 16390,
-   "none": 365,
-   "last": "k2/public/lightcurves/c6/212600000/50000/ktwo212650668-c06_llc.fits",
+   "done": 20166,
+   "none": 578,
+   "last": "k2/public/lightcurves/c6/212700000/06000/ktwo212706593-c06_llc.fits",
    "failed": 38
   }
  }
