@@ -34,12 +34,15 @@ const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textConten
 const RAW="https://raw.githubusercontent.com/NaAlSO4212H2O/tess-hunter-auto/main/",LIVE=location.hostname.endsWith(".github.io");
 const getF=async(u)=>{if(LIVE)try{const r=await fetch(RAW+u,{cache:"no-cache"});if(r.ok||r.status===404)return r}catch(e){}return fetch(u,{cache:"no-cache"})};
 const getJ=async(u)=>{const r=await getF(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
-let list=[];const cache=new Map(),load=(s)=>{if(!cache.has(s))cache.set(s,getJ(`data/cand/${sec(s)}.json`).catch((e)=>{cache.delete(s);throw e}));return cache.get(s)};
+let list=[],hid=0;
+// AIの精査で「惑星ではない」とされたもの（食連星・変光星・混入・雑音など）は一覧に出さない。「判断できない」と精査待ち、読めなかったものは残す。条件は src/run.js の notPlanetByAI と同じ
+const notPlanet=async(x)=>{if(!x.ai)return false;try{const q=await getJ(`data/ai/result/${x.ai}.json`);return !!(q.verdict&&!/有望な惑星候補|判断できない/.test(q.verdict))}catch(e){return false}};
+const cache=new Map(),load=(s)=>{if(!cache.has(s))cache.set(s,getJ(`data/cand/${sec(s)}.json`).catch((e)=>{cache.delete(s);throw e}));return cache.get(s)};
 function shown(){const f=$("f").value,k=$("s").value,v=(x)=>x[k]==null?(k==="rp"?Infinity:-Infinity):x[k];return list.filter((x)=>!f||x.cls===f).sort((a,b)=>k==="rp"?v(a)-v(b):v(b)-v(a))}
-function render(){const L=shown(),tb=$("t");tb.replaceChildren();$("n").textContent=`${L.length}件${L.length>500?"（上から500件を表示）":""}`;$("dl").disabled=!L.length;
+function render(){const L=shown(),tb=$("t");tb.replaceChildren();$("n").textContent=`${L.length}件${L.length>500?"（上から500件を表示）":""}${hid?`。ほかに、AIが惑星ではないと判定した${hid}件を非表示`:""}`;$("dl").disabled=!L.length;
  for(const x of L.slice(0,500)){const tr=el("tr");tr.append(el("td",x.label,x.cls));const b=el("button","見る");b.setAttribute("aria-label",`TIC ${x.tic} を見る`);b.onclick=()=>detail(x);const c=el("td");c.append(b);tr.append(c);
   for(const v of [x.tic,String(x.sector).replace(/^K2C/,"K2 C"),fmt(x.tmag,1),fmt(x.period,3),fmt(x.depth*1e6,0),fmt(x.rp,1),fmt(x.mes,1),x.n])tr.append(el("td",v));tr.append(el("td",(x.sib?"既知の惑星とは別の信号。":"")+x.flags.join("、"),"l"));tb.append(tr)}
- if(!L.length){const td=el("td","まだありません","l");td.colSpan=11;const tr=el("tr");tr.append(td);tb.append(tr)}}
+ if(!L.length){const td=el("td",hid?"いま表示できる候補はありません":"まだありません","l");td.colSpan=11;const tr=el("tr");tr.append(td);tb.append(tr)}}
 function canvas(w,h,cap,box){const f=el("figure"),c=el("canvas");c.width=w;c.height=h;f.append(el("figcaption",cap),c);box.append(f);const g=c.getContext("2d");g.fillStyle="#0a0f20";g.fillRect(0,0,w,h);g.font="20px system-ui,sans-serif";return g}
 function fold(box,cap,pts,xf){const P=pts.filter((p)=>p.v!=null&&isFinite(p.v));if(!P.length)return;const W=720,H=360,g=canvas(W,H,cap,box),y=P.map((p)=>(p.v-1)*1e6),lo=Math.min(...y),hi=Math.max(...y),pad=(hi-lo||1)*.1,x0=pts[0].x,x1=pts[pts.length-1].x;
  const X=(x)=>100+(x-x0)/(x1-x0)*(W-120),Y=(v)=>16+(hi+pad-v)/(hi-lo+2*pad)*(H-60);g.strokeStyle="#2b3560";g.fillStyle="#a3aed0";
@@ -66,7 +69,7 @@ $("dl").onclick=async()=>{const b=$("dl");b.disabled=true;try{const L=shown(),ou
  const a=el("a"),u=URL.createObjectURL(new Blob([JSON.stringify({app:"tess-hunter",at:Date.now(),results:out})],{type:"application/json"}));a.href=u;a.download="tess_hunter_cloud.json";a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4)}catch(e){$("n").textContent="保存できませんでした: "+e.message}b.disabled=false};
 $("f").onchange=$("s").onchange=render;
 getJ("data/reports.json").then((L)=>{const x=L[0];if(!x)return;$("repT").textContent=`${new Date(x.at).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",dateStyle:"medium",timeStyle:"short"})}　${x.title}\n${x.text}`;$("rep").hidden=false}).catch(()=>{});
-(async()=>{try{const [i,s]=await Promise.all([getJ("data/index.json"),getJ("data/state.json")]);list=i;const S=Object.entries(s.sectors),fin=S.filter(([,x])=>x.finished).length,go=S.filter(([,x])=>!x.finished),last=s.runs[s.runs.length-1],n=S.reduce((a,[,x])=>a+x.done,0),K=Object.entries(s.k2||{}),kt=K.length?`\nK2（ケプラー衛星）: 調べた光度曲線 ${K.reduce((a,[,x])=>a+x.done,0).toLocaleString()} 本 / 終わった観測期間 ${K.filter(([,x])=>x.finished).length} / 19`:"";
+(async()=>{try{const [i,s]=await Promise.all([getJ("data/index.json"),getJ("data/state.json")]);const no=await Promise.all(i.map(notPlanet));list=i.filter((x,k)=>!no[k]);hid=i.length-list.length;const S=Object.entries(s.sectors),fin=S.filter(([,x])=>x.finished).length,go=S.filter(([,x])=>!x.finished),last=s.runs[s.runs.length-1],n=S.reduce((a,[,x])=>a+x.done,0),K=Object.entries(s.k2||{}),kt=K.length?`\nK2（ケプラー衛星）: 調べた光度曲線 ${K.reduce((a,[,x])=>a+x.done,0).toLocaleString()} 本 / 終わった観測期間 ${K.filter(([,x])=>x.finished).length} / 19`:"";
  $("prog").textContent=`調べた光度曲線 ${n.toLocaleString()} 本 / 終わったセクター ${fin}${go.length?` / 途中 ${go.map(([k,x])=>`セクター${k}（${x.done}/${x.total}）`).join("、")}`:""}`+kt+(last?`\n前回 ${new Date(last.at).toLocaleString("ja-JP")}：${last.stars}星${last.k2?`＋K2 ${last.k2}星`:""}、★候補 ${last.cand}、別の星の混入 ${last.blend}、失敗 ${last.failed}（${last.minutes}分）`:"");render()}
  catch(e){$("prog").textContent="まだ結果がありません（最初の実行が終わると表示されます）"}})();
 </script></body></html>
