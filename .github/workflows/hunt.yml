@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }} # 順番待ちのあとでも、始まる時点の最新版を使う。指定しないと予約した時点の古いデータで始まり、前の回の結果とぶつかって保存できない
       - uses: actions/setup-node@v7
         with:
           node-version: 22
