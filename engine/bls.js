@@ -299,6 +299,20 @@
     return { ...best, period: P, t0: refineT0(t, c0, P) };
   }
 
+  // 継続時間も変えながら、周期を決め直す。探索が短すぎる箱を選ぶと、正しい周期では箱の外に出た減光が数えられず、
+  // かえって信号が弱く見えて、ずれた周期のまま残っていた（例：TIC 250985987 は本当の3.2時間を1.5時間とし、周期が0.3%ずれた）。
+  // 台形で測った長さが箱の1.6倍を超えるときだけ調べ、今の値より信号が5%以上はっきりするときだけ置きかえる
+  function refineDuration(t, f, start, durs, now) {
+    const keepRed = (v) => !(isFinite(now.snrRed) && v.snrRed < 0.9 * now.snrRed); // ゆっくりした雑音を拾って長くなっただけのものは採らない
+    let out = null, top = 1.05 * now.snr;
+    for (const d of durs) {
+      if (d < 0.5 * start.duration || d > 2.7 * start.duration || d > 0.2 * start.period) continue;
+      const b = refineEphemeris(t, f, { ...start, duration: d }), v = vet(t, f, b);
+      if (v.snr > top && keepRed(v) && v.nTransits >= now.nTransits) { out = { best: { ...b }, v }; top = v.snr; }
+    }
+    return out;
+  }
+
   // 奇数回と偶数回で、減光の時刻がずれていないか。よく似た2つの星がだ円軌道で回る食連星を半分の周期で折りたたむと、
   // 深さはほぼ同じでも、時刻が1回おきにずれる（例：TIC 270404572 は31分）。惑星では起こらない
   // 1回ごとに台形の中心を測り、「一定の周期＋1回おきのずれ」を当てはめる。誤差は1回ごとの時刻のばらつきから求める
@@ -801,6 +815,10 @@
       if (v.snr >= 7 && v.nTransits >= 3) {
         const rb = refineEphemeris(c.t, c.f, best), v2 = vet(c.t, c.f, rb);
         if (v2.snr >= 0.97 * v.snr && v2.nTransits >= v.nTransits) { best = { ...rb }; v = v2; }
+        // 注意点のない、変光していない星だけ。箱を広げると変光星の「波型」などの注意点が消えて、偽の候補になる（例：TIC 233660053）
+        const tr = !v.flags.length && !variab.isVar ? trapFit(c.t, c.f, best) : null;
+        const w = tr && tr.T14 > 1.6 * best.duration && refineDuration(c.t, c.f, res.best, durations.filter((d) => 3 * d <= winUsed), v);
+        if (w) { best = w.best; v = w.v; }
       }
       if (v.snr >= 7) {
         v.trap = trapFit(c.t, c.f, best);
@@ -819,7 +837,7 @@
     return { raw, binned: { t, f, trend: dt.trend }, flat: s0.flat, bls: { freqs: s0.freqs, power: s0.power, best: s0.best }, vet: s0.vet, variab, signals };
   }
 
-  const api = { analyze, bls, vet, clean, binTime, detrend, clipUpper, phaseOf, median, mad, shapeTest, variability, guessType, physicalCheck, parityTiming, trapFit, refineEphemeris };
+  const api = { analyze, bls, vet, clean, binTime, detrend, clipUpper, phaseOf, median, mad, shapeTest, variability, guessType, physicalCheck, parityTiming, trapFit, refineEphemeris, refineDuration };
   if (typeof module !== "undefined") module.exports = api;
   else root.BLS = api;
 })(typeof self !== "undefined" ? self : this);

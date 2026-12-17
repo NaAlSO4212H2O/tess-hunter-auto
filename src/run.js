@@ -237,10 +237,25 @@ function checkOffline() {
   const eb = make(30), pl = make(0);
   must(eb && eb.sig > 5 && Math.abs(eb.diffMin - 30) < 3, "1回おきの時刻のずれ"); must(pl && !C.DEEP.parityShift({ combined: { parity: pl } }), "惑星に時刻のずれを付けた");
   must(O.periodMatch(1.03005, 2.0598094, 1.5 / 24) === 0.5 && O.periodMatch(2.00344, 4.0051873, 4 / 24) === 0.5 && !O.periodMatch(2.1, 4.0051873, 4 / 24), "食連星との周期の照合");
+  // 全面画像の測光：明るい隣の星と迷光のある画像から、0.1%の減光を正しい深さで取り出せること。位置の計算も確かめる
+  const FFI = require("../engine/ffi.js"), n = 3000, W = 11, cut = { time: new Float64Array(n), quality: new Int32Array(n), flux: new Float32Array(n * W * W), nx: W, ny: W };
+  let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647 - 0.5;
+  for (let r = 0; r < n; r++) {
+    const x = r / 144, e = Math.round((x - 1.3) / 3.1), dip = Math.abs(x - 1.3 - 3.1 * e) < 1.5 / 24 ? 1e-3 : 0; cut.time[r] = x;
+    for (let k = 0; k < W * W; k++) { const X = k % W, Y = (k / W) | 0, g = (a, b) => Math.exp(-((X - a) ** 2 + (Y - b) ** 2) / 1.2); cut.flux[r * W * W + k] = 100 + 20 * Math.sin(x / 2) * (1 + X / 20) + 1500 * (1 - dip) * g(5, 5) + 6000 * g(1.5, 5) * (1 + 2e-3 * Math.sin(x)) + 2 * rnd(); }
+  }
+  const fc = FFI.checkCurve(FFI.photometry(cut, { x: 5, y: 5 }), 3.1, 3 / 24);
+  must(Math.abs(fc.depth - 1e-3) < 2e-4 && Math.abs(fc.period - 3.1) < 0.01 && FFI.isSeen(fc, 1e-3), "全面画像の測光");
+  const h = { CRPIX1: 6, CRPIX2: 6, CRVAL1: 37.5, CRVAL2: 48.7, PC1_1: -21 / 3600, PC1_2: 0, PC2_1: 0, PC2_2: 21 / 3600, CDELT1: 1, CDELT2: 1 }, px = FFI.pixelOf(h, 37.5 - 42 / 3600 / Math.cos(48.7 * Math.PI / 180), 48.7 + 21 / 3600);
+  must(Math.abs(px.x - 7) < 0.01 && Math.abs(px.y - 6) < 0.01, "全面画像の位置の計算");
+  // 継続時間を短く取り違えて周期がずれたとき、両方を直せること（本当は周期4.0045日・3.2時間）
+  { const t = [], f = []; for (let x = 0; x < 27; x += 10 / 1440) { const e = Math.round((x - 0.8) / 4.0045), q = Math.abs(x - 0.8 - 4.0045 * e) * 24; t.push(x); f.push(1 - (q < 1.6 ? 1e-3 : 0) + 2.2e-3 * rnd()); }
+    const b0 = { period: 4.016, t0: 0.775, duration: 1.5 / 24 }, T = Float64Array.from(t), Fx = Float64Array.from(f), w = C.BLS.refineDuration(T, Fx, b0, [0.75, 1, 1.5, 2, 3, 4].map((d) => d / 24), C.BLS.vet(T, Fx, b0));
+    must(w && Math.abs(w.best.period - 4.0045) < 0.004 && w.best.duration * 24 > 2.5, "継続時間と周期の決め直し"); }
   must(O.isEB("EA/DM") && O.isEB("HB") && !O.isEB("DSCT|GDOR|SXPHE") && !O.isEB("EP"), "食連星の型");
   must(O.parseTessEB("<p>This TESS ID is not in the catalog</p>").found === false && O.parseTessEB("In catalog? x Last modification date 1 False None").found === false &&
     O.parseTessEB("In catalog? x Last modification date 1 True 1545.826 0.0026 3.92518 0.0008 0.436 Feb. 26").P === 3.92518, "食連星カタログの読み取り");
-  console.log("自己点検OK: 食連星の時刻のずれ・光の漏れ込みの照合");
+  console.log("自己点検OK: 食連星の時刻のずれ・光の漏れ込みの照合・全面画像の測光・周期の決め直し");
 }
 async function check() {
   checkOffline();
