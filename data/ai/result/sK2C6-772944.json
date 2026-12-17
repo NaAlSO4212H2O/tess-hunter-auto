@@ -2,14 +2,17 @@
  "tic": "772944",
  "sector": "K2C6",
  "verdict": "有望な惑星候補",
- "confidence": "低",
- "reason": "周期約10.93日の減光が8回あり、EVEREST・K2SFF・公式の3つの光度曲線すべてで見える（深さ約520〜640 ppm、S/N 9〜12）。8回とも深さは正で、どれか1回だけに頼った信号ではない。前半と後半、奇数回と偶数回の差も誤差の範囲で、位相0.5の減光もない。半径は約1.9地球半径、継続時間は期待値の0.91倍で無理がない。差分画像の減光源は星の位置と合うが、信号は弱い（S/N約4）。キャンペーン17の観測はなく、別の時期のデータでは確かめられていない。NASA Exoplanet ArchiveのK2候補の表、ExoFOP、Kruseら(2019)の表に登録は見つからない。Zinkら(2021)の全表は見られず、未確認。8回だけなので、ゆっくりした雑音の影響も残る。",
- "next": "Zinkら(2021)の全表で照合し、別の時期の観測で減光が続いているか確かめる。高分解能の画像で近くの星も調べる",
+ "confidence": "中",
+ "reason": "（再精査）周期約10.93日の減光が8回すべてで見える。EVERESTを並べ替えて60回探すと雑音の最大はS/N 8.7、明暗の反転では7.1で、本物の11.6は上回った。K2SFFと公式の光度曲線は雑音が大きく、単独の探索では区別できないが、同じ時刻の減光は見える（元は同じ観測で、独立の確認ではない）。形から求めた恒星の密度は実際の星と合い、半径は約1.9地球半径。奇偶差も二次食もない。30秒角以内に別のGaiaの星はなく、RUWEも1.00。差分画像も星の位置と合う。Zinkら(2021)も収録するNASA Exoplanet Archiveの表、ExoFOP、K2の主な論文3本の候補表に登録は見つからない。TESSのセクター91は雑音が大きく、別の時期の確認はできていない。",
+ "next": "別の時期に、地上の望遠鏡などで約0.05%の減光が続いているか確かめる。高分解能の画像で近くの星も調べる",
  "sources": [
   "https://exofop.ipac.caltech.edu/tess/target.php?id=772944",
   "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_orbper%2Cdisposition%20from%20k2pandc%20where%20ra%20between%20205.47%20and%20205.50&format=json",
   "https://arxiv.org/pdf/1907.10806",
-  "https://arxiv.org/pdf/2109.02675"
+  "https://arxiv.org/pdf/2109.02675",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20205.3%20and%20205.7&format=json",
+  "https://arxiv.org/pdf/1606.01264",
+  "https://arxiv.org/pdf/1607.02339"
  ],
- "at": "2026-12-17T13:36:52Z"
+ "at": "2026-12-17T14:00:05Z"
 }
