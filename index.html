@@ -22,10 +22,10 @@ td button{padding:3px 10px;min-height:32px}.cand{color:var(--gold);font-weight:7
 <section class="card"><h2>進み具合</h2><div id="prog" class="pre">読み込み中…</div></section>
 <section class="card"><div class="bar"><h2 style="margin:0">候補</h2>
 <label>表示 <select id="f"><option value="cand">★候補だけ</option><option value="">詳しく確認で残ったものすべて</option></select></label>
-<label>並び <select id="s"><option value="ai">AIの評価が高い順</option><option value="mes">信号の強い順</option><option value="at">新しい順</option><option value="rp">推定半径の小さい順</option></select></label>
+<label>並び <select id="s"><option value="ai">AIの評価が高い順</option><option value="mes">信号の強い順</option><option value="at">発見日の新しい順</option><option value="rp">推定半径の小さい順</option></select></label>
 <button id="dl">拡張機能用に保存</button><span id="n" class="sub"></span></div>
 <p class="sub">「拡張機能用に保存」したファイルは、TESS Planet Hunterの「バックアップから戻す」で読み込めます。</p>
-<div class="scroll"><table><thead><tr><th>判定</th><th></th><th style="text-align:left">AIの精査</th><th>TIC</th><th>セクター</th><th>等級</th><th>周期[日]</th><th>深さ[ppm]</th><th>推定半径[地球]</th><th>MES</th><th>回数</th><th class="l">注意点</th></tr></thead><tbody id="t"></tbody></table></div></section>
+<div class="scroll"><table><thead><tr><th>判定</th><th></th><th style="text-align:left">AIの精査</th><th>発見日</th><th>TIC</th><th>セクター</th><th>等級</th><th>周期[日]</th><th>深さ[ppm]</th><th>推定半径[地球]</th><th>MES</th><th>回数</th><th class="l">注意点</th></tr></thead><tbody id="t"></tbody></table></div></section>
 <section class="card" id="d" hidden tabindex="-1"></section>
 </main><script>
 "use strict";
@@ -35,6 +35,8 @@ const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textConten
 const RAW="https://raw.githubusercontent.com/NaAlSO4212H2O/tess-hunter-auto/main/",LIVE=location.hostname.endsWith(".github.io");
 const getF=async(u)=>{if(LIVE)try{const r=await fetch(RAW+u,{cache:"no-cache"});if(r.ok||r.status===404)return r}catch(e){}return fetch(u,{cache:"no-cache"})};
 const getJ=async(u)=>{const r=await getF(u);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()};
+// 発見日＝自動探索がこの候補を見つけた日（日本時間）
+const day=(t)=>t>0?new Date(t).toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"}):"—";
 let list=[],hid=0;const ai=new Map();
 // 一覧で一目でわかるように、AIの精査の結果を札で出す
 const tag=(x)=>{if(!x.ai)return el("span","—");const q=ai.get(x.ai);if(q===undefined)return el("span","読めません","tag wait");if(!q)return el("span","精査待ち","tag wait");const g=/有望/.test(q.verdict);return el("span",`${g?"◎ 有望":/判断できない/.test(q.verdict)?"？ 判断できない":q.verdict}${q.confidence?`（確信度 ${q.confidence}）`:""}`,"tag "+(g?"good":"unk"))};
@@ -46,8 +48,8 @@ function shown(){const f=$("f").value,k=$("s").value,v=(x)=>x[k]==null?(k==="rp"
 function rank(x){if(!x.ai)return 0;const q=ai.get(x.ai);if(!q)return 1;return /有望/.test(q.verdict)?3+({"高":.3,"中":.2,"低":.1}[q.confidence]||0):2}
 function render(){const L=shown(),tb=$("t");tb.replaceChildren();$("n").textContent=`${L.length}件${L.length>500?"（上から500件を表示）":""}${hid?`。ほかに、AIが惑星ではないと判定した${hid}件を非表示`:""}`;$("dl").disabled=!L.length;
  for(const x of L.slice(0,500)){const tr=el("tr");tr.append(el("td",x.label,x.cls));const b=el("button","見る");b.setAttribute("aria-label",`TIC ${x.tic} を見る`);b.onclick=()=>detail(x);const c=el("td"),w=el("td");w.style.textAlign="left";w.append(tag(x));c.append(b);tr.append(c,w);
-  for(const v of [x.tic,String(x.sector).replace(/^K2C/,"K2 C"),fmt(x.tmag,1),fmt(x.period,3),fmt(x.depth*1e6,0),fmt(x.rp,1),fmt(x.mes,1),x.n])tr.append(el("td",v));tr.append(el("td",(x.sib?"既知の惑星とは別の信号。":"")+x.flags.join("、"),"l"));tb.append(tr)}
- if(!L.length){const td=el("td",hid?"いま表示できる候補はありません":"まだありません","l");td.colSpan=12;const tr=el("tr");tr.append(td);tb.append(tr)}}
+  for(const v of [day(x.at),x.tic,String(x.sector).replace(/^K2C/,"K2 C"),fmt(x.tmag,1),fmt(x.period,3),fmt(x.depth*1e6,0),fmt(x.rp,1),fmt(x.mes,1),x.n])tr.append(el("td",v));tr.append(el("td",(x.sib?"既知の惑星とは別の信号。":"")+x.flags.join("、"),"l"));tb.append(tr)}
+ if(!L.length){const td=el("td",hid?"いま表示できる候補はありません":"まだありません","l");td.colSpan=13;const tr=el("tr");tr.append(td);tb.append(tr)}}
 function canvas(w,h,cap,box){const f=el("figure"),c=el("canvas");c.width=w;c.height=h;f.append(el("figcaption",cap),c);box.append(f);const g=c.getContext("2d");g.fillStyle="#0a0f20";g.fillRect(0,0,w,h);g.font="20px system-ui,sans-serif";return g}
 function fold(box,cap,pts,xf){const P=pts.filter((p)=>p.v!=null&&isFinite(p.v));if(!P.length)return;const W=720,H=360,g=canvas(W,H,cap,box),y=P.map((p)=>(p.v-1)*1e6),lo=Math.min(...y),hi=Math.max(...y),pad=(hi-lo||1)*.1,x0=pts[0].x,x1=pts[pts.length-1].x;
  const X=(x)=>100+(x-x0)/(x1-x0)*(W-120),Y=(v)=>16+(hi+pad-v)/(hi-lo+2*pad)*(H-60);g.strokeStyle="#2b3560";g.fillStyle="#a3aed0";
@@ -59,7 +61,7 @@ function diff(box,d){const S=360,g=canvas(S,S,`差分画像（セクター${d.se
  const at=(x,y)=>[(x+.5)*u,(d.ny-y-.5)*u],L=(a,b,c,e)=>{g.beginPath();g.moveTo(a,b);g.lineTo(c,e);g.stroke()};g.lineWidth=4;let [a,b]=at(d.tx,d.ty);g.strokeStyle="#ffe14d";L(a-12,b,a+12,b);L(a,b-12,a,b+12);[a,b]=at(d.cx,d.cy);g.strokeStyle="#fff";L(a-8,b-8,a+8,b+8);L(a-8,b+8,a+8,b-8)}
 async function detail(x){const d=$("d");d.hidden=false;d.replaceChildren(el("p","読み込み中…"));d.scrollIntoView({behavior:"smooth"});d.focus({preventScroll:true});
  try{const r=(await load(x.sector)).find((q)=>q.tic===x.tic);if(!r)throw new Error("データがありません");const b=r.best,v=r.vet,D=r.deep,F=D&&D.ffi,c=(F&&F.combined)||(D&&D.combined);d.replaceChildren(el("h2",`TIC ${r.tic}（${r.mission==="K2"?`K2の観測期間${String(r.sector).slice(3)}、EPIC ${r.epic}`:`セクター${r.sector}`}） ${r.cls.label}`));
- const L=[`周期 ${fmt(c?c.period:b.period,5)} 日 / 継続時間 ${fmt(b.duration*24,1)} 時間 / 深さ ${fmt(v.depth*1e6,0)} ppm / 推定半径 ${fmt(r.rp,1)} 地球半径`,`星: TESS等級 ${fmt(r.tmag,1)}、温度 ${fmt(r.teff,0)} K、半径 ${fmt(r.rStar,2)} 太陽半径、RA ${fmt(r.ra,5)}° Dec ${fmt(r.dec,5)}°`,`強さ: MES ${fmt(v.mes,1)}、この${r.mission==="K2"?"観測期間":"セクター"}の減光 ${v.nTransits} 回`];
+ const L=[`発見日: ${day(x.at)}（自動探索が見つけた日、日本時間）`,`周期 ${fmt(c?c.period:b.period,5)} 日 / 継続時間 ${fmt(b.duration*24,1)} 時間 / 深さ ${fmt(v.depth*1e6,0)} ppm / 推定半径 ${fmt(r.rp,1)} 地球半径`,`星: TESS等級 ${fmt(r.tmag,1)}、温度 ${fmt(r.teff,0)} K、半径 ${fmt(r.rStar,2)} 太陽半径、RA ${fmt(r.ra,5)}° Dec ${fmt(r.dec,5)}°`,`強さ: MES ${fmt(v.mes,1)}、この${r.mission==="K2"?"観測期間":"セクター"}の減光 ${v.nTransits} 回`];
  if(F&&F.sectors.length)L.push(`全面画像だけのセクター: ${F.sectors.map((s)=>`${s.sector}は${s.seen?"同じ減光あり":s.able?"はっきりしない":"雑音が大きく判断できない"}（S/N ${fmt(s.snr,1)}）`).join("、")}`);if(c)L.push(`全${D.sectors.length+(F&&F.combined?F.sectors.filter((s)=>s.seen).length:0)}セクター合計: S/N ${fmt(c.snr,1)}、奇数回と偶数回の差 ${fmt(c.oddEvenSig,1)}σ、位相0.5の減光 ${fmt(c.secSig,1)}σ`);
  if(D&&D.diff)L.push(`減光源の位置: この星から ${fmt(D.diff.offsetArcsec,0)} 秒角（1画素は21秒角）、S/N ${fmt(D.diff.peakSnr,1)}`);
  L.push("注意点: "+(v.flags.length?v.flags.join("、"):"なし"));if(r.notes&&r.notes.length)L.push("参考: "+r.notes.join("、"));if(r.deepError)L.push("詳しく確認に失敗: "+r.deepError);d.append(el("p",L.join("\n"),"pre"));
