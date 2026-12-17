@@ -13,7 +13,7 @@ th{color:var(--sub);font-weight:600}th:first-child,td:first-child,td.l,th.l{text
 td button{padding:3px 10px;min-height:32px}.cand{color:var(--gold);font-weight:700}canvas{width:100%;height:auto;display:block}
 .plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}figure{margin:0}figcaption{font-size:13px;color:var(--sub);margin-bottom:4px}
 .pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#9cc4ff}.links a{margin-right:16px}
-.tag{display:inline-block;padding:1px 10px;border:1px solid var(--line);border-radius:99px;font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap}.tag.good{color:#0d1226;background:var(--gold);border-color:var(--gold)}.tag.unk{color:var(--ink);border-color:var(--sub)}.tag.wait{border-style:dashed;font-weight:400}
+.tag{display:inline-block;padding:1px 10px;border:1px solid var(--line);border-radius:99px;font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap}.tag.good{color:#0d1226;background:var(--gold);border-color:var(--gold)}.tag.unk{color:var(--ink);border-color:var(--sub)}.tag.wait{border-style:dashed;font-weight:400}.tag.known{color:#0d1226;background:#9cc4ff;border-color:#9cc4ff}h2 .tag{margin-left:8px;vertical-align:middle}
 </style></head><body><main>
 <nav aria-label="ページ" class="links"><a href="index.html" aria-current="page">惑星さがし（TESS）</a><a href="comet.html">彗星さがし（SOHO）</a><a href="report.html">毎朝の報告</a></nav>
 <h1>TESS 星さがし：候補の一覧</h1>
@@ -21,10 +21,10 @@ td button{padding:3px 10px;min-height:32px}.cand{color:var(--gold);font-weight:7
 <section class="card" id="rep" hidden><h2>最新の報告</h2><p id="repT" class="pre"></p><p class="links"><a href="report.html">これまでの報告</a></p></section>
 <section class="card"><h2>進み具合</h2><div id="prog" class="pre">読み込み中…</div></section>
 <section class="card"><div class="bar"><h2 style="margin:0">候補</h2>
-<label>表示 <select id="f"><option value="cand">★候補だけ</option><option value="">詳しく確認で残ったものすべて</option></select></label>
+<label>表示 <select id="f"><option value="cand">★候補だけ</option><option value="">詳しく確認で残ったものすべて</option><option value="known">発表済みだけ</option></select></label>
 <label>並び <select id="s"><option value="ai">AIの評価が高い順</option><option value="mes">信号の強い順</option><option value="at">発見日の新しい順</option><option value="rp">推定半径の小さい順</option></select></label>
 <button id="dl">拡張機能用に保存</button><span id="n" class="sub"></span></div>
-<p class="sub">「拡張機能用に保存」したファイルは、TESS Planet Hunterの「バックアップから戻す」で読み込めます。</p>
+<p class="sub">「拡張機能用に保存」したファイルは、TESS Planet Hunterの「バックアップから戻す」で読み込めます。「発表済み」は、論文や公開ページなどで、ほかの人がすでに惑星か候補として発表していると判定したものです。</p>
 <div class="scroll"><table><thead><tr><th>判定</th><th></th><th style="text-align:left">AIの精査</th><th>発見日</th><th>TIC</th><th>セクター</th><th>等級</th><th>周期[日]</th><th>深さ[ppm]</th><th>推定半径[地球]</th><th>MES</th><th>回数</th><th class="l">注意点</th></tr></thead><tbody id="t"></tbody></table></div></section>
 <section class="card" id="d" hidden tabindex="-1"></section>
 </main><script>
@@ -39,14 +39,15 @@ const getJ=async(u)=>{const r=await getF(u);if(!r.ok)throw new Error("HTTP "+r.s
 const day=(t)=>t>0?new Date(t).toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"}):"—";
 let list=[],hid=0;const ai=new Map();
 // 一覧で一目でわかるように、AIの精査の結果を札で出す
-const tag=(x)=>{if(!x.ai)return el("span","—");const q=ai.get(x.ai);if(q===undefined)return el("span","読めません","tag wait");if(!q)return el("span","精査待ち","tag wait");const g=/有望/.test(q.verdict);return el("span",`${g?"◎ 有望":/判断できない/.test(q.verdict)?"？ 判断できない":q.verdict}${q.confidence?`（確信度 ${q.confidence}）`:""}`,"tag "+(g?"good":"unk"))};
-// AIの精査で「惑星ではない」とされたもの（食連星・変光星・混入・雑音など）は一覧に出さない。「判断できない」と精査待ち、読めなかったものは残す。条件は src/run.js の notPlanetByAI と同じ
-const notPlanet=async(x)=>{if(!x.ai)return false;try{const r=await getF(`data/ai/result/${x.ai}.json`);if(r.status===404){ai.set(x.ai,null);return false}if(!r.ok)return false;const q=await r.json();ai.set(x.ai,q);return !!(q.verdict&&!/有望な惑星候補|判断できない/.test(q.verdict))}catch(e){return false}};
+const known=(x)=>{const q=x.ai&&ai.get(x.ai);return !!(q&&/すでに知られている/.test(q.verdict))};
+const tag=(x)=>{if(!x.ai)return el("span","—");const q=ai.get(x.ai);if(q===undefined)return el("span","読めません","tag wait");if(!q)return el("span","精査待ち","tag wait");const g=/有望/.test(q.verdict),k=known(x);return el("span",`${g?"◎ 有望":k?"発表済み":/判断できない/.test(q.verdict)?"？ 判断できない":q.verdict}${q.confidence?`（確信度 ${q.confidence}）`:""}`,"tag "+(g?"good":k?"known":"unk"))};
+// AIの精査で「惑星ではない」とされたもの（食連星・変光星・混入・雑音など）は一覧に出さない。「すでに知られている」は「発表済み」の札をつけて残す。「判断できない」と精査待ち、読めなかったものも残す。条件は src/run.js の notPlanetByAI と同じ
+const notPlanet=async(x)=>{if(!x.ai)return false;try{const r=await getF(`data/ai/result/${x.ai}.json`);if(r.status===404){ai.set(x.ai,null);return false}if(!r.ok)return false;const q=await r.json();ai.set(x.ai,q);return !!(q.verdict&&!/有望な惑星候補|判断できない|すでに知られている/.test(q.verdict))}catch(e){return false}};
 const cache=new Map(),load=(s)=>{if(!cache.has(s))cache.set(s,getJ(`data/cand/${sec(s)}.json`).catch((e)=>{cache.delete(s);throw e}));return cache.get(s)};
-function shown(){const f=$("f").value,k=$("s").value,v=(x)=>x[k]==null?(k==="rp"?Infinity:-Infinity):x[k];return list.filter((x)=>!f||x.cls===f).sort((a,b)=>k==="ai"?rank(b)-rank(a)||(b.mes||0)-(a.mes||0):k==="rp"?v(a)-v(b):v(b)-v(a))}
-// 有望（確信度の高い順）→ 判断できない → 精査待ち → 精査の対象外
-function rank(x){if(!x.ai)return 0;const q=ai.get(x.ai);if(!q)return 1;return /有望/.test(q.verdict)?3+({"高":.3,"中":.2,"低":.1}[q.confidence]||0):2}
-function render(){const L=shown(),tb=$("t");tb.replaceChildren();$("n").textContent=`${L.length}件${L.length>500?"（上から500件を表示）":""}${hid?`。ほかに、AIが惑星ではないと判定した${hid}件を非表示`:""}`;$("dl").disabled=!L.length;
+function shown(){const f=$("f").value,k=$("s").value,v=(x)=>x[k]==null?(k==="rp"?Infinity:-Infinity):x[k];return list.filter((x)=>!f||(f==="known"?known(x):x.cls===f)).sort((a,b)=>k==="ai"?rank(b)-rank(a)||(b.mes||0)-(a.mes||0):k==="rp"?v(a)-v(b):v(b)-v(a))}
+// 有望（確信度の高い順）→ 判断できない → 精査待ち → 発表済み → 精査の対象外
+function rank(x){if(!x.ai)return 0;const q=ai.get(x.ai);if(!q)return 1;if(known(x))return .5;return /有望/.test(q.verdict)?3+({"高":.3,"中":.2,"低":.1}[q.confidence]||0):2}
+function render(){const L=shown(),tb=$("t"),kn=L.filter(known).length;tb.replaceChildren();$("n").textContent=`${L.length}件${L.length>500?"（上から500件を表示）":""}${kn?`（うち発表済み ${kn}件）`:""}${hid?`。ほかに、AIが惑星ではないと判定した${hid}件を非表示`:""}`;$("dl").disabled=!L.length;
  for(const x of L.slice(0,500)){const tr=el("tr");tr.append(el("td",x.label,x.cls));const b=el("button","見る");b.setAttribute("aria-label",`TIC ${x.tic} を見る`);b.onclick=()=>detail(x);const c=el("td"),w=el("td");w.style.textAlign="left";w.append(tag(x));c.append(b);tr.append(c,w);
   for(const v of [day(x.at),x.tic,String(x.sector).replace(/^K2C/,"K2 C"),fmt(x.tmag,1),fmt(x.period,3),fmt(x.depth*1e6,0),fmt(x.rp,1),fmt(x.mes,1),x.n])tr.append(el("td",v));tr.append(el("td",(x.sib?"既知の惑星とは別の信号。":"")+x.flags.join("、"),"l"));tb.append(tr)}
  if(!L.length){const td=el("td",hid?"いま表示できる候補はありません":"まだありません","l");td.colSpan=13;const tr=el("tr");tr.append(td);tb.append(tr)}}
@@ -60,7 +61,7 @@ function diff(box,d){const S=360,g=canvas(S,S,`差分画像（セクター${d.se
  for(let y=0;y<d.ny;y++)for(let x=0;x<d.nx;x++){const v=d.diff[y*d.nx+x]/m,a=Math.round(Math.abs(v)*225);g.fillStyle=v>0?`rgb(${30+a},${30+a*.25|0},${40+a*.2|0})`:`rgb(30,${30+a*.4|0},${40+a*.8|0})`;g.fillRect(x*u,(d.ny-1-y)*u,u-1,u-1)}
  const at=(x,y)=>[(x+.5)*u,(d.ny-y-.5)*u],L=(a,b,c,e)=>{g.beginPath();g.moveTo(a,b);g.lineTo(c,e);g.stroke()};g.lineWidth=4;let [a,b]=at(d.tx,d.ty);g.strokeStyle="#ffe14d";L(a-12,b,a+12,b);L(a,b-12,a,b+12);[a,b]=at(d.cx,d.cy);g.strokeStyle="#fff";L(a-8,b-8,a+8,b+8);L(a-8,b+8,a+8,b-8)}
 async function detail(x){const d=$("d");d.hidden=false;d.replaceChildren(el("p","読み込み中…"));d.scrollIntoView({behavior:"smooth"});d.focus({preventScroll:true});
- try{const r=(await load(x.sector)).find((q)=>q.tic===x.tic);if(!r)throw new Error("データがありません");const b=r.best,v=r.vet,D=r.deep,F=D&&D.ffi,c=(F&&F.combined)||(D&&D.combined);d.replaceChildren(el("h2",`TIC ${r.tic}（${r.mission==="K2"?`K2の観測期間${String(r.sector).slice(3)}、EPIC ${r.epic}`:`セクター${r.sector}`}） ${r.cls.label}`));
+ try{const r=(await load(x.sector)).find((q)=>q.tic===x.tic);if(!r)throw new Error("データがありません");const b=r.best,v=r.vet,D=r.deep,F=D&&D.ffi,c=(F&&F.combined)||(D&&D.combined);d.replaceChildren(el("h2",`TIC ${r.tic}（${r.mission==="K2"?`K2の観測期間${String(r.sector).slice(3)}、EPIC ${r.epic}`:`セクター${r.sector}`}） ${r.cls.label}`));if(known(x))d.firstChild.append(el("span","発表済み","tag known"));
  const L=[`発見日: ${day(x.at)}（自動探索が見つけた日、日本時間）`,`周期 ${fmt(c?c.period:b.period,5)} 日 / 継続時間 ${fmt(b.duration*24,1)} 時間 / 深さ ${fmt(v.depth*1e6,0)} ppm / 推定半径 ${fmt(r.rp,1)} 地球半径`,`星: TESS等級 ${fmt(r.tmag,1)}、温度 ${fmt(r.teff,0)} K、半径 ${fmt(r.rStar,2)} 太陽半径、RA ${fmt(r.ra,5)}° Dec ${fmt(r.dec,5)}°`,`強さ: MES ${fmt(v.mes,1)}、この${r.mission==="K2"?"観測期間":"セクター"}の減光 ${v.nTransits} 回`];
  if(F&&F.sectors.length)L.push(`全面画像だけのセクター: ${F.sectors.map((s)=>`${s.sector}は${s.seen?"同じ減光あり":s.able?"はっきりしない":"雑音が大きく判断できない"}（S/N ${fmt(s.snr,1)}）`).join("、")}`);if(c)L.push(`全${D.sectors.length+(F&&F.combined?F.sectors.filter((s)=>s.seen).length:0)}セクター合計: S/N ${fmt(c.snr,1)}、奇数回と偶数回の差 ${fmt(c.oddEvenSig,1)}σ、位相0.5の減光 ${fmt(c.secSig,1)}σ`);
  if(D&&D.diff)L.push(`減光源の位置: この星から ${fmt(D.diff.offsetArcsec,0)} 秒角（1画素は21秒角）、S/N ${fmt(D.diff.peakSnr,1)}`);

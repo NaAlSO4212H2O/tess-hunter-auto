@@ -139,16 +139,32 @@ function queueAI(r) {
   else if (!C.forAI(r) && !done && fs.existsSync(q)) fs.unlinkSync(q); // 照会し直して★候補ではなくなった
   return C.forAI(r) || done ? id : null;
 }
-// AIの精査で、系外惑星ではない（食連星・変光星・混入・雑音など）とされたもの。一覧から外す（data/cand/ と精査の結果は残す）
+// AIの精査で、系外惑星ではない（食連星・変光星・混入・雑音など）とされたもの。一覧から外す（data/cand/ と精査の結果は残す）。
+// 「すでに知られている」は、サイトで「発表済み」と表示するので外さない。条件は index.html の notPlanet と同じ
 function notPlanetByAI(x) {
   if (!x.ai) return false;
   const q = readJ(file("ai", "result", x.ai + ".json"), null);
-  return !!(q && q.verdict && !/有望な惑星候補|判断できない/.test(q.verdict));
+  return !!(q && q.verdict && !/有望な惑星候補|判断できない|すでに知られている/.test(q.verdict));
 }
 function dropNotPlanet() {
   const out = index.filter(notPlanetByAI);
   if (out.length) { index = index.filter((x) => !out.includes(x)); log(`AIの精査で惑星ではないとされた ${out.length} 件を一覧から外しました`); }
   return out.length;
+}
+// 一覧（data/index.json）の1行
+const indexRow = (r, sector) => ({ tic: r.tic, ...(r.epic ? { epic: r.epic } : {}), sector, cls: r.cls.cls, label: r.cls.label, tmag: r.tmag, period: r.best.period, depth: r.vet.depth,
+  rp: r.rp, mes: r.vet.mes, n: r.vet.nTransits, nSec: r.deep ? r.deep.sectors.length : 0, snrAll: r.deep && r.deep.combined ? r.deep.combined.snr : null, sib: !!r.siblingOf, flags: r.vet.flags, at: r.at, ai: queueAI(r) });
+// 精査で「すでに知られている」とされたのに一覧にないもの（前の決まりで外したもの）を戻す
+function restoreKnown() {
+  const dir = file("ai", "result"); let n = 0;
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    const id = f.replace(/\.json$/, ""), q = readJ(path.join(dir, f), null);
+    if (!q || !/すでに知られている/.test(q.verdict || "") || index.some((x) => x.ai === id)) continue;
+    const r = readJ(file("cand", id.slice(0, id.lastIndexOf("-")) + ".json"), []).find((x) => x.tic === q.tic);
+    if (r && (r.cls.cls === "cand" || r.cls.cls === "rev") && !index.some((x) => x.sector === r.sector && x.tic === r.tic)) { index.push(indexRow(r, r.sector)); n++; }
+  }
+  if (n) log(`発表済みの ${n} 件を一覧に戻しました`);
+  return n;
 }
 function save(sector, rows) {
   const f = file("all", sec4(sector) + ".csv");
@@ -160,8 +176,7 @@ function save(sector, rows) {
   if (full.length) {
     const cf = file("cand", sec4(sector) + ".json"), keys = new Set(full.map((r) => r.tic));
     writeJ(cf, [...readJ(cf, []).filter((r) => !keys.has(r.tic)), ...full]);
-    index = [...index.filter((x) => !(x.sector === sector && keys.has(x.tic))), ...full.map((r) => ({ tic: r.tic, ...(r.epic ? { epic: r.epic } : {}), sector, cls: r.cls.cls, label: r.cls.label, tmag: r.tmag, period: r.best.period, depth: r.vet.depth,
-      rp: r.rp, mes: r.vet.mes, n: r.vet.nTransits, nSec: r.deep ? r.deep.sectors.length : 0, snrAll: r.deep && r.deep.combined ? r.deep.combined.snr : null, sib: !!r.siblingOf, flags: r.vet.flags, at: r.at, ai: queueAI(r) }))];
+    index = [...index.filter((x) => !(x.sector === sector && keys.has(x.tic))), ...full.map((r) => indexRow(r, sector))];
     dropNotPlanet(); // 調べ直したものに、もう精査の結果があるとき
   }
   for (const r of rows) { if (r.cls.cls === "cand") tally.cand++; if (r.cls.cls === "rev") tally.rev++; if (r.cls.cls === "varnew") tally.varnew++; }
@@ -198,8 +213,8 @@ async function recheck() {
     if (r.cls.cls !== "cand" && r.cls.cls !== "rev") index = index.filter((q) => q !== x); // 食連星・既知などとわかった
     writeJ(f, all); log(`照会し直し TIC ${r.tic}: ${r.cls.label}`);
   }
-  const dropped = dropNotPlanet(); // 毎朝のAIの精査の結果を一覧に反映する
-  if (list.length || dropped) { writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); }
+  const restored = restoreKnown(), dropped = dropNotPlanet(); // 毎朝のAIの精査の結果を一覧に反映する
+  if (list.length || dropped || restored) { writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); }
 }
 async function main() {
   const lcPool = new Pool("worker.js", Math.max(1, CPUS), 5, 400e3), deepPool = new Pool("deepworker.js", 4, 1, 20 * 60e3);
