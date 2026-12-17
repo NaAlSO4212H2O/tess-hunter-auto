@@ -1,10 +1,10 @@
 {
  "tic": "196682692",
  "sector": "K2C6",
- "verdict": "有望な惑星候補",
+ "verdict": "すでに知られている",
  "confidence": "中",
- "reason": "（再精査）K2のキャンペーン6と約2.6年後の17で、同じ周期1.49272日・同じ深さ（156と149 ppm、雑音の散らばりの約11倍）の減光が見え、偶然や一度きりの乱れとは考えにくい。形から求めた恒星の密度は実際の星と合い、半径は約0.84地球半径。奇偶差も二次食もない。Gaiaの視線速度は21回で有意な変化がなく、恒星どうしの近い連星とは合わない。20秒角以内にGaiaの星はなく、17の差分画像でも減光源は星の位置と合う。Zinkら(2021)も収録するNASA Exoplanet Archiveの表、ExoFOP、K2の主な論文3本の候補表に登録は見つからない。TESSのセクター91は雑音が大きく判定できない。Gaiaで分けられないごく近い星の混入は残る。",
- "next": "高分解能の画像でごく近い星を調べ、統計的な検証（偽物の確率の計算）をする",
+ "reason": "（判定を訂正）同じ星をEPIC 212726424.01という惑星候補として扱い、データと検証をまとめたGitHubの公開ページ（advaitpaliwal/EPIC212726424）が、検索結果で見つかった。中身は開いておらず、周期が同じかと公開日は確かめていない。NASA Exoplanet Archiveの表、ExoFOP、K2の主な論文の候補表に登録は見つからない。信号はしっかりしていて、K2のキャンペーン6と約2.6年後の17で、同じ周期1.49272日・同じ深さ（約150 ppm）の減光が見える。形から求めた恒星の密度は実際の星と合い、半径は約0.84地球半径。Gaiaの視線速度に有意な変化はなく、20秒角以内にGaiaの星もない。惑星と確定したものではない。",
+ "next": "GitHubの公開ページ（advaitpaliwal/EPIC212726424）で、周期が1.4927日と同じか、いつ公開されたかを確かめる",
  "sources": [
   "https://exofop.ipac.caltech.edu/tess/target.php?id=196682692",
   "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_orbper%2Cdisposition%20from%20k2pandc%20where%20ra%20between%20202.73%20and%20202.76&format=json",
@@ -13,7 +13,10 @@
   "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20202.6%20and%20202.9&format=json",
   "https://arxiv.org/pdf/1606.01264",
   "https://arxiv.org/pdf/1607.02339",
-  "https://arxiv.org/pdf/1806.03127"
+  "https://arxiv.org/pdf/1806.03127",
+  "https://arxiv.org/pdf/1711.06377",
+  "https://arxiv.org/pdf/1810.04074",
+  "https://arxiv.org/html/2203.02087v2"
  ],
- "at": "2026-12-17T14:00:05Z"
+ "at": "2026-12-17T14:05:45Z"
 }
