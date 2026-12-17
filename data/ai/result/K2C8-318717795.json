@@ -1,0 +1,14 @@
+{
+ "tic": "318717795",
+ "sector": "K2C8",
+ "verdict": "すでに知られている",
+ "confidence": "高",
+ "reason": "この星（EPIC 220272424）の惑星候補として、Adamsら（2021）の超短周期惑星の論文にすでに載っている。論文の周期は0.659967日、半径は約0.85地球半径で、今回の0.65998日、約0.95地球半径と合う。減光は約113回分で、底が平らに近く、奇偶差（0.5σ）も二次食（-0.3σ）もない。継続時間も期待値の1.03倍。公式の光度曲線でも同じ時刻にS/N 6.2で見える。論文では信号が弱い（S/N 9.3）ため、惑星とは確かめられておらず、候補のまま。ExoFOPのTOI・CTOIと、NASA Exoplanet ArchiveのK2候補の表には登録がなかった。",
+ "next": "",
+ "sources": [
+  "https://arxiv.org/pdf/2011.11698",
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=318717795&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,epic_candname,hostname,disposition,disp_refname,pl_orbper,pl_rade+from+k2pandc+where+ra+between+10.56+and+10.59&format=csv"
+ ],
+ "at": "2026-12-17T15:54:15Z"
+}

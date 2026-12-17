@@ -1,0 +1,14 @@
+{
+ "tic": "344716258",
+ "sector": "K2C8",
+ "verdict": "すでに知られている",
+ "confidence": "高",
+ "reason": "この星（EPIC 220440058）の惑星候補として、Adamsら（2021）の超短周期惑星の論文にすでに載っている。論文の周期は0.626683日、半径は約1.4地球半径で、今回の0.62664日、約1.5地球半径と合う。論文は周期約3.84日の2つ目の弱い候補も挙げている。減光は約123回分で、公式の光度曲線でもS/N 12.7で見え、奇偶差（1.1σ）も二次食もない。論文の初期の版は惑星と検証できたとしていたが、のちの版では2つとも未検証の候補としている。ExoFOPのTOI・CTOIには登録がなく、NASA Exoplanet ArchiveのK2候補の表にも、この星の登録は見つからなかった。",
+ "next": "",
+ "sources": [
+  "https://arxiv.org/pdf/2011.11698",
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=344716258&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,epic_candname,hostname,disposition,disp_refname,pl_orbper,pl_rade+from+k2pandc+where+ra+between+15.71+and+15.74&format=csv"
+ ],
+ "at": "2026-12-17T15:54:15Z"
+}

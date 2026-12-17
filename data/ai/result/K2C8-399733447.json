@@ -1,0 +1,15 @@
+{
+ "tic": "399733447",
+ "sector": "K2C8",
+ "verdict": "雑音・装置由来",
+ "confidence": "高",
+ "reason": "EVERESTの光度曲線で20回の予測時刻を1つずつ見ると、すべてが衛星の姿勢を直す噴射の印が付いた点に重なる。周期3.921日は噴射の間隔（約5.9時間）のほぼ16倍（15.99倍）。深さのほとんどは5〜6%の2回（周期番号14と15）が作っていて、どちらも噴射の直前の1点だけが、はっきり落ちている。ほかの回の多くは、点ごとのばらつき（約0.5%）の範囲。暗い星（TESS等級17.4）で、噴射の直前には星が画素の上を大きくずれ、補正前の明るさが大きく落ちている。公式の光度曲線でも、減光は確かめられない（S/N 0.3）。",
+ "next": "",
+ "sources": [
+  "https://archive.stsci.edu/hlsps/everest/v2/c08/220200000/29028/hlsp_everest_k2_llc_220229028-c08_kepler_v2.0_lc.fits",
+  "https://stpubdata.s3.us-east-1.amazonaws.com/k2/public/lightcurves/c8/220200000/29000/ktwo220229028-c08_llc.fits",
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=399733447&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,epic_candname,hostname,disposition,disp_refname,pl_orbper,pl_rade+from+k2pandc+where+ra+between+21.43+and+21.46&format=csv"
+ ],
+ "at": "2026-12-17T15:54:15Z"
+}
