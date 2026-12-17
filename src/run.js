@@ -5,6 +5,7 @@ const fs = require("fs"), path = require("path"), os = require("os");
 const C = require("./core.js"), K2 = require("./k2.js"), { Pool } = require("./pool.js"), NET = require("../engine/net.js");
 const DATA = process.env.DATA_DIR || path.join(__dirname, "..", "data");
 const num = (k, d) => (Number.isFinite(parseFloat(process.env[k])) ? parseFloat(process.env[k]) : d);
+const { execFileSync } = require("child_process");
 const START = Date.now(), END = START + num("MINUTES", 120) * 60e3, CHUNK = num("CHUNK", 1500), MAX_STARS = num("MAX_STARS", Infinity);
 const VSX_MAX = num("VSX_MAX", 100); // 変光星のVSX照会は、1回の実行でこの件数まで（GitHubからは、150件ほど続けると断られた。候補の照会のぶんを残しておく）
 const VSX_PER_CHUNK = 25;
@@ -15,7 +16,7 @@ const writeJ = (f, x, sp) => { fs.mkdirSync(path.dirname(f), { recursive: true }
 const log = (...a) => console.log(`[${((Date.now() - START) / 60e3).toFixed(1)}分]`, ...a);
 
 const state = readJ(file("state.json"), { sectors: {}, failed: [], runs: [] });
-const seen = readJ(file("checked.json"), {});   // 詳しく確認した信号: TIC -> [{P, label, sector}]。別のセクターで同じ信号が出ても、やり直さない
+let seen = readJ(file("checked.json"), {});   // 詳しく確認した信号: TIC -> [{P, label, sector}]。別のセクターで同じ信号が出ても、やり直さない
 let index = readJ(file("index.json"), []);      // 画面用の一覧
 const tally = { stars: 0, k2: 0, failed: 0, cand: 0, deep: 0, blend: 0, rev: 0, varnew: 0, bytes: 0 };
 let vsxLeft = VSX_MAX;
@@ -165,6 +166,21 @@ function save(sector, rows) {
   }
   for (const r of rows) { if (r.cls.cls === "cand") tally.cand++; if (r.cls.cls === "rev") tally.rev++; if (r.cls.cls === "varnew") tally.varnew++; }
   writeJ(file("index.json"), index); writeJ(file("checked.json"), seen); writeJ(file("state.json"), state, 1);
+  pushNow();
+}
+// 途中の保存：PUSH_EVERY 分（GitHub Actions では30分。だいたい数セクターごと）ごとに、ここまでの結果を main に push する。
+// 途中で止まっても、それまでの結果が残り、次の実行がその続きから始められる
+const PUSH_EVERY = num("PUSH_EVERY", 0) * 60e3;
+let lastPush = Date.now();
+function pushNow() {
+  if (!PUSH_EVERY || Date.now() - lastPush < PUSH_EVERY) return;
+  lastPush = Date.now();
+  try {
+    execFileSync("bash", [path.join(__dirname, "save", "sync.sh")], { stdio: "inherit", timeout: 10 * 60e3 });
+    // 取り込んだときに、ほかの変更（一覧の手直しなど）と合わさっているので、読み直して続ける。進み具合（state.json）は星さがしだけが書くので読み直さない
+    index = readJ(file("index.json"), index); seen = readJ(file("checked.json"), seen);
+    log("ここまでの結果を保存しました");
+  } catch (e) { console.warn("途中の保存に失敗（次の機会か、最後にまとめて保存します）:", e.message); }
 }
 
 // 前回、カタログの照会に失敗して「★候補?」のままになっている候補を、照会し直す
