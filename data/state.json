@@ -793,10 +793,10 @@
    "finished": true
   },
   "K2C8": {
-   "done": 4757,
-   "none": 435,
-   "last": "k2/public/lightcurves/c8/220200000/43000/ktwo220243378-c08_llc.fits",
-   "failed": 7
+   "done": 8171,
+   "none": 1015,
+   "last": "k2/public/lightcurves/c8/220300000/40000/ktwo220340928-c08_llc.fits",
+   "failed": 18
   }
  }
 }
