@@ -815,7 +815,9 @@
       if (v.snr >= 7 && v.nTransits >= 3) {
         const rb = refineEphemeris(c.t, c.f, best), v2 = vet(c.t, c.f, rb);
         if (v2.snr >= 0.97 * v.snr && v2.nTransits >= v.nTransits) { best = { ...rb }; v = v2; }
-        const tr = trapFit(c.t, c.f, best), w = tr && tr.T14 > 1.6 * best.duration && refineDuration(c.t, c.f, res.best, durations.filter((d) => 3 * d <= winUsed), v);
+        // 注意点のない、変光していない星だけ。箱を広げると変光星の「波型」などの注意点が消えて、偽の候補になる（例：TIC 233660053）
+        const tr = !v.flags.length && !variab.isVar ? trapFit(c.t, c.f, best) : null;
+        const w = tr && tr.T14 > 1.6 * best.duration && refineDuration(c.t, c.f, res.best, durations.filter((d) => 3 * d <= winUsed), v);
         if (w) { best = w.best; v = w.v; }
       }
       if (v.snr >= 7) {
