@@ -1,0 +1,7 @@
+# 星さがしの結果がほかの push とぶつかったときの合わせ方（src/save/sync.sh が設定する。ほかの場所では普通のマージになる）
+data/index.json   merge=hunt-json
+data/checked.json merge=hunt-json
+data/state.json   merge=hunt-json
+data/cand/*.json  merge=hunt-json
+# セクターごとの一覧は行を足すだけなので、両方の行を残す
+data/all/*.csv    merge=union
