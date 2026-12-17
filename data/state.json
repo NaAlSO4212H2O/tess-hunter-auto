@@ -742,6 +742,19 @@
    "rev": 13181,
    "varnew": 14,
    "bytes": 1125423957712
+  },
+  {
+   "at": "2026-12-17T03:52:38.840Z",
+   "minutes": 301.2,
+   "stars": 80369,
+   "k2": 39302,
+   "failed": 167,
+   "cand": 16,
+   "deep": 11,
+   "blend": 4,
+   "rev": 1908,
+   "varnew": 19,
+   "bytes": 183917107810
   }
  ],
  "k2": {
@@ -753,9 +766,9 @@
    "finished": true
   },
   "K2C6": {
-   "done": 13758,
-   "none": 205,
-   "last": "k2/public/lightcurves/c6/212600000/02000/ktwo212602044-c06_llc.fits",
+   "done": 16390,
+   "none": 365,
+   "last": "k2/public/lightcurves/c6/212600000/50000/ktwo212650668-c06_llc.fits",
    "failed": 38
   }
  }
