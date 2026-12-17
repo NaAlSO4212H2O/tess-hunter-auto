@@ -746,10 +746,17 @@
  ],
  "k2": {
   "K2C5": {
-   "done": 18559,
-   "none": 1669,
-   "last": "k2/public/lightcurves/c5/212000000/03000/ktwo212003251-c05_llc.fits",
-   "failed": 91
+   "done": 23079,
+   "none": 2058,
+   "last": "k2/public/lightcurves/c5/228600000/83000/ktwo228683400-c05_llc.fits",
+   "failed": 129,
+   "finished": true
+  },
+  "K2C6": {
+   "done": 400,
+   "none": 0,
+   "last": "k2/public/lightcurves/c6/212200000/84000/ktwo212284310-c06_llc.fits",
+   "failed": 0
   }
  }
 }
