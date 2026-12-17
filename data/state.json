@@ -1,8 +1,16 @@
 {
  "sectors": {
+  "1": {
+   "done": 15889,
+   "total": 15889,
+   "finished": true,
+   "at": "2026-12-17T04:37:41.832Z"
+  },
   "2": {
-   "done": 9000,
-   "total": 15994
+   "done": 15994,
+   "total": 15994,
+   "finished": true,
+   "at": "2026-12-17T04:27:54.512Z"
   },
   "3": {
    "done": 15993,
@@ -735,5 +743,13 @@
    "varnew": 14,
    "bytes": 1125423957712
   }
- ]
+ ],
+ "k2": {
+  "K2C5": {
+   "done": 2570,
+   "none": 224,
+   "last": "k2/public/lightcurves/c5/211300000/96000/ktwo211396548-c05_llc.fits",
+   "failed": 3
+  }
+ }
 }
