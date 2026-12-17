@@ -1,7 +1,5 @@
 name: 星さがし
 on:
-  schedule:
-    - cron: "34 0,6,12,18 * * *" # 日本時間 3・9・15・21時34分ごろ（GitHubの混み具合で遅れることがある）
   workflow_dispatch:
     inputs:
       minutes:
