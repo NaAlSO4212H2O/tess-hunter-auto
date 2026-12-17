@@ -1,0 +1,13 @@
+{
+ "tic": "175195085",
+ "sector": "K2C5",
+ "verdict": "雑音・装置由来",
+ "confidence": "高",
+ "reason": "11回の予測時刻のうち、深いのは1回目の1180 ppmだけで、残りは4〜369 ppmとばらつく。平均の深さは、この1回にほとんど引っぱられている。奇数回と偶数回の深さも大きく違う。継続時間8.8時間は期待値の1.7倍で、底に平らな部分がない。約3年後のキャンペーン16と18を同じ周期で調べても、はっきりした減光はなく、EVERESTの光度曲線での深さは10と55 ppmだった。1回の乱れと星のゆっくりした変動を、周期のある減光とまちがえたとみられる。プレセペ星団の方向の星。NASA Exoplanet ArchiveのK2候補の表に、この星の位置での登録はない。",
+ "next": "",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=175195085&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_name%2Cpl_orbper%2Cdisposition%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20129.6206%20and%20129.64059999999998%20and%20dec%20between%2019.38358%20and%2019.40358&format=json"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}

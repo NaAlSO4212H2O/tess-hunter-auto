@@ -1,0 +1,15 @@
+{
+ "tic": "271638135",
+ "sector": 28,
+ "verdict": "変光星・恒星活動",
+ "confidence": "高",
+ "reason": "全振幅約0.8%の自転とみられる変光があり、周期2.27日は候補の周期2.311日に近い。1回ごとの深さは−121〜+478 ppmとばらつき、波の形も数日で変わる。リポジトリの全セクター確認では、40セクターの深さが371〜1365 ppmと大きく変わり、一定の減光ではない。公式解析は最大96セクター分の範囲を使っても約2.3日の信号を挙げておらず、検出したのは289日・598日・795日という長い周期だけだった。SIMBADでは二重星とされ、光も混ざっている。自転変光の谷を拾ったとみられる。ExoFOPとNASA Exoplanet ArchiveのTOI表に登録はない。",
+ "next": "",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=271638135&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20toi%2Ctid%2Ctfopwg_disp%2Cpl_orbper%20from%20toi%20where%20tid%20in%20%28281598578%2C117611856%2C153712115%2C34271345%2C445330461%2C50893224%2C243342642%2C418188386%2C277852408%2C430334921%2C198187563%2C271638135%2C9708387%2C235066948%2C382101148%2C412061405%2C11806462%2C39578079%2C22145534%2C14677500%2C175195085%2C178219819%2C203254287%2C20421867%2C20536645%2C21246283%2C396846829%2C444010408%2C468989066%2C335009833%29&format=json",
+  "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/tess2018206190142-s0001-s0096-0000000271638135-01071_dvr.xml",
+  "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/tess2018206190142-s0001-s0065-0000000271638135-00734_dvr.xml"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}

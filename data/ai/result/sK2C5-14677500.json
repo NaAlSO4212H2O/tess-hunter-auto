@@ -1,0 +1,18 @@
+{
+ "tic": "14677500",
+ "sector": "K2C5",
+ "verdict": "有望な惑星候補",
+ "confidence": "低",
+ "reason": "K2のキャンペーン5で見つけた周期2.118日の減光を、約3年後のキャンペーン18でも確かめた。18の単独のS/Nは5.7と弱めだが、2つをつなぐと周期2.11825日、深さ約480 ppm、S/N 12.2になる。奇数回と偶数回の差も、半周期ずれた所の減光もない。半径は約0.7〜0.8地球半径、継続時間も期待値に近い。画素のデータは、5では星の位置と合うが、18は弱くて源を決められない。公式の光度曲線では5がS/N 4、18は見えず、TESSでは浅すぎて判定できない。NASA Exoplanet ArchiveのK2候補の表に、この星の位置での登録はない。調べた5本の論文にも見つからなかったが、一部は要約しか読めていない。",
+ "next": "K2の別の処理の光度曲線（K2SFFなど）で確かめ、高分解能の画像で近くの星を調べる。既知の候補かどうかを論文の表で照合する",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=14677500&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_name%2Cpl_orbper%2Cdisposition%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20126.80346%20and%20126.82346000000001%20and%20dec%20between%2018.948249999999998%20and%2018.96825&format=json",
+  "https://arxiv.org/pdf/2008.10075",
+  "https://arxiv.org/pdf/1711.06377",
+  "https://arxiv.org/pdf/2108.05621",
+  "https://web3.arxiv.org/pdf/2109.03346",
+  "https://arxiv.org/pdf/1907.10806"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}

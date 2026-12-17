@@ -1,0 +1,15 @@
+{
+ "tic": "178219819",
+ "sector": "K2C5",
+ "verdict": "すでに知られている",
+ "confidence": "高",
+ "reason": "すでに論文の候補表にある。Adamsらの「Ultra Short Period Planets in K2 III」の表2に、EPIC 212092746として周期0.562193日の候補があり、今回の0.5622日と一致する（表のこの行は要約で読み、原文の数字は見ていない）。減光そのものは本物らしく、キャンペーン5と18の両方で見え、つなぐと周期0.562213日、深さ約700 ppm、S/N 17.1だった。奇偶差も二次食もなく、推定半径は約0.9地球半径。ただし論文の偽物確率は0.48とされ、惑星と確かめられてはいない。ExoFOPとNASA Exoplanet Archiveの表には登録がない。",
+ "next": "",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=178219819&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_name%2Cpl_orbper%2Cdisposition%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20127.63481%20and%20127.65481000000001%20and%20dec%20between%2021.871779999999998%20and%2021.89178&format=json",
+  "https://arxiv.org/pdf/2011.11698",
+  "https://arxiv.org/pdf/2008.10075"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}

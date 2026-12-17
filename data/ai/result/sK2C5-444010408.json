@@ -1,0 +1,14 @@
+{
+ "tic": "444010408",
+ "sector": "K2C5",
+ "verdict": "すでに知られている",
+ "confidence": "高",
+ "reason": "この星（EPIC 211357309）は、周期0.464日の惑星候補で知られる。今回の11.62日の信号も、Adamsらの「Ultra Short Period Planets in K2 III」の表2に、同じ星の2つ目の候補として周期11.623464日で載っている（表のこの行は要約で読み、原文の数字は見ていない）。キャンペーン5と18をつないで測った周期は11.623462日で、論文の値とほぼ同じ。深さは約500〜600 ppm、S/N 14.3、推定半径は約1.2地球半径。惑星と確定した資料は見つけていない。NASA Exoplanet Archiveの表には0.464日の候補だけがある。",
+ "next": "",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=444010408&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_name%2Cpl_orbper%2Cdisposition%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20133.22263%20and%20133.24263%20and%20dec%20between%2010.93472%20and%2010.95472&format=json",
+  "https://arxiv.org/pdf/2011.11698"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}

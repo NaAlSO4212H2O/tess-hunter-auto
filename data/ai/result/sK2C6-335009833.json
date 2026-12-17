@@ -1,0 +1,14 @@
+{
+ "tic": "335009833",
+ "sector": "K2C6",
+ "verdict": "判断できない",
+ "confidence": "中",
+ "reason": "周期4.128日の減光は、K2の2種類の光度曲線（EVERESTでS/N 17.9、K2SFFで12.1）で見え、奇偶差も二次食もない。推定半径は約2.1地球半径。ただし、この星（EPIC 212409658）には周期3.746日の候補がすでにあり、その減光も見えた（S/N 7.3と10.4）。2つとも惑星なら軌道が近すぎる。質量を地球の5倍と3.3倍と仮定すると、間隔は安定に必要な約3.5（相互ヒル半径）に対し約2.9しかない。片方が別の星の減光か偽物の可能性がある。継続時間が期待値の0.6倍と短いことも気になる。画素のデータは雑音が大きく、減光源を決められなかった。4.128日の報告は見つかっていない。",
+ "next": "開口の大きさを変えた測光や高分解能の画像で、4.128日と3.746日の減光がそれぞれどの星から来るかを調べる",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=335009833&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_name%2Cpl_orbper%2Cdisposition%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20201.19419000000002%20and%20201.21419%20and%20dec%20between%20-14.70427%20and%20-14.68427&format=json",
+  "https://archive.stsci.edu/hlsps/k2sff/c06/212400000/09658/hlsp_k2sff_k2_lightcurve_212409658-c06_kepler_v1_llc.fits"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}

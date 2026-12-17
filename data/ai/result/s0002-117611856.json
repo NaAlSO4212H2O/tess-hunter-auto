@@ -1,0 +1,15 @@
+{
+ "tic": "117611856",
+ "sector": 2,
+ "verdict": "雑音・装置由来",
+ "confidence": "高",
+ "reason": "減光とされた時刻のうち2つは、観測の区切れの直前（1366.7日）と、+15000 ppmの鋭い跳ね上がりがある1379.2日に重なり、減光の形をしていない。ほかの期間は平らで静かである。同じ周期と時刻のままセクター29と107を測ると、平均は−38 ppmと89 ppmで、700 ppm級の減光は再現しない。差分画像でも、星の位置に減光は見えない。公式解析の検出も周期が14.4日・11.0日・355日とばらばらで、今回の周期とは合わない。迷光などで乱れた区間を拾ったとみられる。ExoFOPとNASA Exoplanet ArchiveのTOI表に登録はない。",
+ "next": "",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=117611856&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20toi%2Ctid%2Ctfopwg_disp%2Cpl_orbper%20from%20toi%20where%20tid%20in%20%28281598578%2C117611856%2C153712115%2C34271345%2C445330461%2C50893224%2C243342642%2C418188386%2C277852408%2C430334921%2C198187563%2C271638135%2C9708387%2C235066948%2C382101148%2C412061405%2C11806462%2C39578079%2C22145534%2C14677500%2C175195085%2C178219819%2C203254287%2C20421867%2C20536645%2C21246283%2C396846829%2C444010408%2C468989066%2C335009833%29&format=json",
+  "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/tess2018235142541-s0002-s0002-0000000117611856-00109_dvr.xml",
+  "https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/tess2018206190142-s0001-s0036-0000000117611856-00471_dvr.xml"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}

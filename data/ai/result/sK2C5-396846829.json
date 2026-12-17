@@ -1,0 +1,15 @@
+{
+ "tic": "396846829",
+ "sector": "K2C5",
+ "verdict": "すでに知られている",
+ "confidence": "高",
+ "reason": "すでに論文で報告された候補である。Kovácsの「More planetary candidates from K2 Campaign 5」（A&A、2020年）の表1のNo.13に、EPIC 211330455として周期1.62210日、深さ0.619 pptで載っていて、今回の1.6223日・約500〜590 ppmと一致する。減光はEVERESTの光度曲線ではS/N 11.9で見えるが、公式の光度曲線では1.8と弱く、奇数回と偶数回の深さにも約2σの差がある。推定半径は約1.5地球半径。K2の観測は1回だけで、惑星と確定した資料は見つけていない。ExoFOPとNASA Exoplanet Archiveの表には登録がない。",
+ "next": "",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=396846829&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_name%2Cpl_orbper%2Cdisposition%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20130.71881000000002%20and%20130.73881%20and%20dec%20between%2010.445120000000001%20and%2010.46512&format=json",
+  "https://www.aanda.org/articles/aa/full_html/2020/11/aa38726-20/T1.html",
+  "https://arxiv.org/pdf/2008.10075"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}

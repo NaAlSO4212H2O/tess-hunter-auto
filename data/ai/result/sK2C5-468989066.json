@@ -1,0 +1,15 @@
+{
+ "tic": "468989066",
+ "sector": "K2C5",
+ "verdict": "すでに知られている",
+ "confidence": "中",
+ "reason": "この星は、周期3.793日の確認済み惑星をもつK2-354（EPIC 211314705）である。今回の7.234日の信号は、Kovácsの「More planetary candidates from K2 Campaign 5」で、3.79日・5.23日と並ぶ3つの惑星候補の1つとされている（この記述は要約で読み、原文は見ていない）。こちらの計算でも、3.794日、7.235日、5.224日の3つがS/N 14.0、12.4、8.9で順に出た。深さは約1200〜1400 ppm、推定半径は約1.6地球半径で、継続時間も期待値と合う。TESSの5セクターではS/N 3.6と弱く、判定できない。7.234日のほうは、まだ惑星と確定していない。",
+ "next": "7.23日と5.23日の信号について、論文の原文と確認の状況を照合する",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=468989066&json",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_name%2Cpl_orbper%2Cdisposition%2Cdisp_refname%20from%20k2pandc%20where%20ra%20between%20129.11993%20and%20129.13993%20and%20dec%20between%2010.13728%20and%2010.15728&format=json",
+  "https://arxiv.org/pdf/2008.10075",
+  "https://exoplanetarchive.ipac.caltech.edu/overview/K2-354"
+ ],
+ "at": "2026-12-17T08:40:01Z"
+}
