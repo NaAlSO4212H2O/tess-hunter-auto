@@ -1,5 +1,5 @@
 // 候補の詳しい確認（全セクター・差分画像）を、画面とは別のスレッドで行う（v1.4）
-importScripts("net.js", "fits.js", "bls.js", "deep.js");
+importScripts("net.js", "fits.js", "bls.js", "deep.js", "ffi.js");
 
 const MAST = "https://mast.stsci.edu/api/v0/invoke?request=";
 
@@ -34,11 +34,15 @@ async function koiCheck(tic) {
   if (!res.ok) throw new Error("KOI表の照会に失敗（HTTP " + res.status + "）");
   return { kic: m[1], rows: await res.json() };
 }
-// v1.8: ターゲットのまわり（2画素＝42秒角以内）の星を TESS 入力カタログ（TIC）で調べる
+// v1.8: ターゲットのまわりの星を TESS 入力カタログ（TIC）で調べる。2画素（42秒角）以内はすべて、
+// 3分角以内は、ターゲットより1等暗い星までを残す（明るい星は離れていても光が漏れ込む。例：TIC 250985987 の73″先に4倍明るい星）
+const NEAR_WIDE = 180;
 async function nearStars(tic, ra, dec) {
-  const req = { service: "Mast.Catalogs.Tic.Cone", format: "json", params: { ra, dec, radius: 42 / 3600 }, columns: "ID,Tmag,dstArcSec" };
+  const req = { service: "Mast.Catalogs.Tic.Cone", format: "json", params: { ra, dec, radius: NEAR_WIDE / 3600 }, columns: "ID,Tmag,dstArcSec" };
   const rows = await mast(req);
-  return rows.map((r) => ({ id: String(r.ID), tmag: +r.Tmag, sep: +r.dstArcSec })).filter((r) => isFinite(r.tmag));
+  const list = rows.map((r) => ({ id: String(r.ID), tmag: r.Tmag == null ? NaN : +r.Tmag, sep: +r.dstArcSec })).filter((r) => isFinite(r.tmag));
+  const tgt = list.find((r) => r.id === String(tic));
+  return list.filter((r) => r.sep <= 42 || (tgt && r.tmag <= tgt.tmag + 1));
 }
 
 const addBytes = (n) => { bytes += n; };
@@ -182,6 +186,14 @@ self.onmessage = async (e) => {
     await koiJob; if (koiErr) errors.push(koiErr);
     const result = { at: Date.now(), tic: String(tic), period, sectors, combined, corr, diff, koi, near, errors, bytes, incomplete, skipped };
     result.flags = DEEP.deepFlags(result);
+    // ここまで注意点がなければ、2分データのないセクターも、全面画像から明るさを測って確かめる（1セクター約27MB）
+    if (!skipped && !incomplete && !result.flags.length && isFinite(ra) && isFinite(dec)) {
+      prog("全面画像だけのセクターを確認中…", 0.97);
+      const c = combined || lc0;
+      try { result.ffi = await FFI.check({ ra, dec, period: c.period, duration: D, depth: c.depth, have: lcs.map((p) => secOf(p.productFilename)), parts, onBytes: addBytes }); }
+      catch (err) { result.ffi = { sectors: [], errors: [err.message], skipped: 0, combined: null }; }
+      result.bytes = bytes;
+    }
     self.postMessage({ id, ok: true, result });
   } catch (err) {
     self.postMessage({ id, ok: false, error: String(err && err.message || err) });

@@ -430,13 +430,25 @@ function koiNearLines(d) {
   }
   if (d.near) {
     const sus = DEEP.nearSuspects(d);
-    out.push(`近くの星（42″以内、TIC）: ${Math.max(0, d.near.length - 1)}個。1画素以内で減光を説明できる星: ${sus.length ? sus.map((x) => `TIC ${x.id}（${x.sep.toFixed(0)}″、Tmag ${x.tmag.toFixed(1)}、必要な食 ${(x.need * 100).toFixed(1)}%）`).join("、") : "なし"}`);
+    const inner = d.near.filter((x) => x.sep <= 42), tgt = d.near.find((x) => x.id === String(d.tic)), far = tgt ? d.near.filter((x) => x.sep > 42).sort((a, b) => a.tmag - b.tmag) : [];
+    out.push(`近くの星（42″以内、TIC）: ${Math.max(0, inner.length - 1)}個。1画素以内で減光を説明できる星: ${sus.length ? sus.map((x) => `TIC ${x.id}（${x.sep.toFixed(0)}″、Tmag ${x.tmag.toFixed(1)}、必要な食 ${(x.need * 100).toFixed(1)}%）`).join("、") : "なし"}`);
+    if (far.length) out.push(`42″〜3′にある明るい星（ターゲットより1等暗い星まで）: ${far.slice(0, 6).map((x) => `TIC ${x.id}（${x.sep.toFixed(0)}″、Tmag ${x.tmag.toFixed(1)}）`).join("、")}${far.length > 6 ? ` ほか${far.length - 6}個` : ""}。光の漏れ込みや、その星の変光の影響に注意`);
   }
   return out;
 }
 // v2.0: 全セクター合計の、位相0.5以外の副食と減光の形
 const combExtra = (c) => (c.sec2 ? ` / 主な減光の次に深い所: 位相 ${fmt(c.sec2.phase, 3)}・${fmt(c.sec2.depth * 1e6, 0)} ppm（${fmt(c.sec2.sig, 1)}σ）` : "") +
   (c.trap ? ` / 減光の全体の長さ ${fmt(c.trap.T14 * 24, 2)} 時間・底の平らな割合 ${fmt(c.trap.q * 100, 0)}%` : "");
+// 全面画像（FFI）で確かめた、2分データのないセクターの結果
+function ffiLines(d) {
+  const x = d.ffi, out = [];
+  if (!x) return out;
+  const one = (s) => `S${s.sector}:${s.seen ? "同じ減光あり" : s.able ? "見えるはずの強さだが、はっきりしない" : "雑音が大きく判断できない"}（周期${fmt(s.period, 4)}日、${fmt(s.depth * 1e6, 0)}ppm、S/N${fmt(s.snr, 1)}、上下反転した雑音の最大${fmt(s.invSnr, 1)}、${s.nTransits}回、1回ごと ${s.each.slice(0, 12).join("/")}ppm${s.each.length > 12 ? "…" : ""}）`;
+  out.push(`- 全面画像（FFI）の確認（2分データのないセクター、自前の測光、周期±1%・位相は自由に探索）: ${x.sectors.length ? x.sectors.map(one).join("、") : "調べられるセクターなし"}${x.skipped ? `、ほか${x.skipped}セクターは未確認` : ""}${x.errors.length ? `／できなかったもの: ${x.errors.join("、")}` : ""}。混入の補正をしていないので、暗い星では浅く出る`);
+  const c = x.combined;
+  if (c) out.push(`- 2分データと全面画像の合計: 周期 ${fmt(c.period, 6)} 日, T0 ${fmt(c.t0, 4)} BTJD, 深さ ${fmt(c.depth * 1e6, 0)} ppm, S/N ${fmt(c.snr, 1)}, ${c.nTransits}回, 奇偶差 ${fmt(c.oddEvenSig, 1)}σ, 位相0.5 ${fmt(c.dSec * 1e6, 0)} ppm（${fmt(c.secSig, 1)}σ）${combExtra(c)}。上の「信号」の周期より、こちらが正確`);
+  return out;
+}
 function deepLines(r) {
   const d = r.deep;
   if (!d) return ["- 全セクター・差分画像の確認: 未実施"];
@@ -444,6 +456,7 @@ function deepLines(r) {
   out.push(`- 全セクターの確認（${d.sectors.length}セクター、各セクターで周期±1%を再探索）: ` +
     d.sectors.map((s) => `S${s.sector}:${fmt(s.depth * 1e6, 0)}ppm/S/N${fmt(s.snr, 1)}/CROWDSAP${fmt(s.crowd, 2)}`).join(", "));
   if (c) out.push(`- 全セクター合計: 周期 ${fmt(c.period, 6)} 日, 深さ ${fmt(c.depth * 1e6, 0)} ppm, S/N ${fmt(c.snr, 1)}, 奇偶差 ${fmt(c.oddEvenSig, 1)}σ, 位相0.5 ${fmt(c.dSec * 1e6, 0)} ppm（${fmt(c.secSig, 1)}σ）${combExtra(c)}${c.parity ? ` / 奇数回と偶数回の時刻のずれ ${fmt(c.parity.diffMin, 1)}±${fmt(c.parity.errMin, 1)} 分` : ""}`);
+  out.push(...ffiLines(d));
   if (d.corr) out.push(`- 深さと混入量の順位相関: ρ=${fmt(d.corr.rho, 2)}（${d.corr.n}セクター）`);
   out.push(...koiNearLines(d).map((x) => "- " + x));
   if (di) out.push(`- 差分画像（セクター${di.sector}、${di.nTransits}回分）: 最大S/N ${fmt(di.peakSnr, 1)}, ターゲット画素のS/N ${fmt(di.targetSnr, 1)}, ` +
@@ -455,6 +468,7 @@ function buildPlanetPrompt(list) {
   const head = `あなたは系外惑星のトランジット候補を精査する天文学者です。以下はNASAのTESS衛星（2分間隔のSPOC PDCSAP光度曲線、1セクター約27日）を、自作ツールで自動解析して見つけた候補です。
 処理: 品質フラグ除去→10分ビン化→1日幅の移動中央値で規格化→上側4σ外れ値除去→時刻ごと・継続時間ごとの雑音で重みづけした箱型探索（MES。周期0.2〜15日、継続時間0.75〜8時間）。変動の大きい星は、移動中央値の窓を変光周期に合わせて狭めている。数値はすべてこの処理後のもの。
 「全セクターの確認」「差分画像」がある候補は、MASTから全セクターの2分データとピクセルデータを取って調べた結果。差分画像で減光源がターゲットから1画素（21秒角）近く以上ずれていれば、近くの別の星が原因の可能性が高い。
+「全面画像（FFI）の確認」がある候補は、2分データのないセクターを、TESScutの切り出し画像から自前で測光して調べた結果（まわりの画素に共通する変動を主成分で除去）。測光が簡易なので、見えないことだけを理由に否定しない。
 
 それぞれの候補について、次を判断してください。
 1. 判定: 「有望な惑星候補」「食連星」「背景の星の混入」「変光星・恒星活動」「装置由来・ノイズ」「判断できない」のどれか（確信度 高/中/低）
