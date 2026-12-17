@@ -19,8 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # 順番待ちのあいだに、ほかの実行が結果を保存していることがある。起動を決めた時点ではなく、今の最新から始める（同じセクターを二度調べない）
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.ref_name }} # 順番待ちのあとでも、始まる時点の最新版を使う。指定しないと予約した時点の古いデータで始まり、前の回の結果とぶつかって保存できない
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -29,12 +28,17 @@ jobs:
       - name: 探索
         env:
           MINUTES: ${{ inputs.minutes || '300' }}
-          PUSH_EVERY: "30" # 30分ごとに、ここまでの結果を保存する（src/save/sync.sh）
         run: |
           case "$MINUTES" in ''|*[!0-9]*) MINUTES=300;; esac
           if [ "$MINUTES" -gt 300 ]; then MINUTES=300; fi
           MINUTES="$MINUTES" node src/run.js
       - name: 結果を保存
         if: always()
-        # ほかの実行（彗星さがし・AIの精査）の push とぶつかっても、JSONは中身で合わせて push し直す。だめなら結果を別のブランチに残す
-        run: bash src/save/sync.sh final
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "結果を更新"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 10; done
+          exit 1
