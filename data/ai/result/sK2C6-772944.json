@@ -1,0 +1,15 @@
+{
+ "tic": "772944",
+ "sector": "K2C6",
+ "verdict": "有望な惑星候補",
+ "confidence": "低",
+ "reason": "周期約10.93日の減光が8回あり、EVEREST・K2SFF・公式の3つの光度曲線すべてで見える（深さ約520〜640 ppm、S/N 9〜12）。8回とも深さは正で、どれか1回だけに頼った信号ではない。前半と後半、奇数回と偶数回の差も誤差の範囲で、位相0.5の減光もない。半径は約1.9地球半径、継続時間は期待値の0.91倍で無理がない。差分画像の減光源は星の位置と合うが、信号は弱い（S/N約4）。キャンペーン17の観測はなく、別の時期のデータでは確かめられていない。NASA Exoplanet ArchiveのK2候補の表、ExoFOP、Kruseら(2019)の表に登録は見つからない。Zinkら(2021)の全表は見られず、未確認。8回だけなので、ゆっくりした雑音の影響も残る。",
+ "next": "Zinkら(2021)の全表で照合し、別の時期の観測で減光が続いているか確かめる。高分解能の画像で近くの星も調べる",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=772944",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_orbper%2Cdisposition%20from%20k2pandc%20where%20ra%20between%20205.47%20and%20205.50&format=json",
+  "https://arxiv.org/pdf/1907.10806",
+  "https://arxiv.org/pdf/2109.02675"
+ ],
+ "at": "2026-12-17T13:36:52Z"
+}

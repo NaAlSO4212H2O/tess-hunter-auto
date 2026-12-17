@@ -1,0 +1,15 @@
+{
+ "tic": "290038993",
+ "sector": "K2C6",
+ "verdict": "すでに知られている",
+ "confidence": "中",
+ "reason": "Adamsら(2021)の超短周期惑星の論文に、この星（EPIC 212470904）の分光観測とスペックル撮像が載っている。表2で、この星が入る順番の所に、周期0.642926日の候補がある。読めた文書ではその行の星の番号が欠けていたが、こちらの周期0.64302日とほぼ同じなので、同じ候補とみられる。計算では、キャンペーン6と約2.6年後の17の両方で、同じ時刻に約100 ppmの減光が見える（EVERESTでS/N 15と7）。奇偶差も位相0.5の減光もなく、半径は約0.9地球半径。差分画像は弱く、減光源をはっきり決められない。ExoFOPにも追跡観測の記録があるが、中身は読めなかった。NASA Exoplanet Archiveの表に登録は見つからない。",
+ "next": "論文の表2の原本で、周期0.642926日の行がEPIC 212470904であることを確かめる",
+ "sources": [
+  "https://arxiv.org/pdf/2011.11698",
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=290038993",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_orbper%2Cdisposition%20from%20k2pandc%20where%20ra%20between%20205.81%20and%20205.83&format=json",
+  "https://arxiv.org/pdf/1907.10806"
+ ],
+ "at": "2026-12-17T13:36:52Z"
+}

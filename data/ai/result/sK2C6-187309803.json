@@ -1,0 +1,15 @@
+{
+ "tic": "187309803",
+ "sector": "K2C6",
+ "verdict": "すでに知られている",
+ "confidence": "高",
+ "reason": "Adamsら(2021)の超短周期惑星の論文の表2に、同じ星（EPIC 212610063）が周期0.43514日の候補として載っている。こちらの周期0.43515日と一致する。論文の表での区分は空欄で、確認済みの惑星とは読み取れなかった。計算では、キャンペーン6と約2.6年後の17の両方で、同じ時刻に約150 ppmの減光が見える（EVERESTでS/N 13と9）。奇偶差も位相0.5の減光もなく、半径は約1.2地球半径。信号は本物らしいが、すでに発表されている。画面の左、約4画素の所に同じくらい明るい星があり、差分画像は弱くて減光源をはっきり決められない。ExoFOPとNASA Exoplanet Archiveの表には、この星の登録は見つからない。",
+ "next": "",
+ "sources": [
+  "https://arxiv.org/pdf/2011.11698",
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=187309803",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_orbper%2Cdisposition%20from%20k2pandc%20where%20ra%20between%20207.11%20and%20207.13&format=json",
+  "https://arxiv.org/pdf/1907.10806"
+ ],
+ "at": "2026-12-17T13:36:52Z"
+}

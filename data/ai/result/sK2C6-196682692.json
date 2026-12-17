@@ -1,0 +1,15 @@
+{
+ "tic": "196682692",
+ "sector": "K2C6",
+ "verdict": "有望な惑星候補",
+ "confidence": "中",
+ "reason": "K2のキャンペーン6で見つけた周期1.4927日の減光が、約2.6年後のキャンペーン17でも、予測とほぼ同じ時刻・深さで見えた（EVERESTで6が155 ppm・S/N 15、17が147 ppm・S/N 13）。別処理のK2SFF（6）と公式の光度曲線（17）でも見える。6の公式の光度曲線は雑音が大きく、弱い。奇偶差も位相0.5の減光もなく、継続時間は期待値の1.09倍。半径は約0.8地球半径。17の差分画像では減光源が星の位置と1画素未満で合う。6の画素は弱く参考程度。NASA Exoplanet ArchiveのK2候補の表、ExoFOP、Kruseら(2019)の表に登録は見つからない。Zinkら(2021)の全表は見られず、未確認。ごく近い星の混入と、Gaiaの視線速度の振れ幅13 km/sが雑音か連星かは確かめていない。",
+ "next": "Zinkら(2021)の全表で照合し、高分解能の画像でごく近い星を、視線速度で連星でないことを確かめる",
+ "sources": [
+  "https://exofop.ipac.caltech.edu/tess/target.php?id=196682692",
+  "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select%20epic_candname%2Cpl_orbper%2Cdisposition%20from%20k2pandc%20where%20ra%20between%20202.73%20and%20202.76&format=json",
+  "https://arxiv.org/pdf/1907.10806",
+  "https://arxiv.org/pdf/2109.02675"
+ ],
+ "at": "2026-12-17T13:36:52Z"
+}
